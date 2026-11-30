@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Üret mi, Satın Al mı? · Sunum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<style>
+:root{--bg:#f4f8fc;--ink:#0b1f3a;--muted:#3f5b7a;--line:#1d5fa8;--line2:rgba(29,95,168,.25);--accent:#b45309;--panel:rgba(255,255,255,.94)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#f4f8fc;overflow:hidden;font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--ink)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;overflow:hidden;background:#f4f8fc}
+#gl{position:absolute;inset:0;width:1920px;height:1080px;opacity:0;transition:opacity 1.2s ease}
+#stage.hero #gl{opacity:1}
+.paper{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(var(--line2) 1px,transparent 1px),linear-gradient(90deg,var(--line2) 1px,transparent 1px);background-size:60px 60px;opacity:.6}
+.paper.major{background-image:linear-gradient(rgba(29,95,168,.3) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(29,95,168,.3) 1.5px,transparent 1.5px);background-size:300px 300px;opacity:.3}
+.frame{position:absolute;inset:60px;border:2px solid var(--line2);pointer-events:none}
+.frame::before,.frame::after{content:"";position:absolute;width:26px;height:26px;border:2px solid var(--line)}
+.frame::before{left:-2px;top:-2px;border-right:none;border-bottom:none}
+.frame::after{right:-2px;bottom:-2px;border-left:none;border-top:none}
+.slide{position:absolute;inset:0;padding:112px 170px 96px;opacity:0;transition:opacity .8s ease;pointer-events:none}
+.slide.active{opacity:1;pointer-events:auto}
+.tag{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;color:var(--line);letter-spacing:.06em;display:inline-flex;gap:14px;align-items:center;border:1.5px solid var(--line);padding:9px 18px;border-radius:4px;background:rgba(255,255,255,.75)}
+h1{font-weight:900;font-size:150px;line-height:.98;letter-spacing:-.035em;margin-top:60px}
+h1 em{font-style:normal;color:var(--accent)}
+h2{font-weight:900;font-size:60px;line-height:1.08;letter-spacing:-.02em;margin-top:26px;max-width:1500px}
+.lede{margin-top:40px;font-size:40px;color:var(--muted);max-width:1150px;line-height:1.4}
+.names{position:absolute;left:170px;right:170px;bottom:130px;display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--line2)}
+.names div{padding:24px 0 0;font-family:"JetBrains Mono",monospace;font-size:26px}
+.names div small{display:block;font-size:18px;color:var(--muted);letter-spacing:.14em;margin-bottom:8px}
+.body{font-size:24px;line-height:1.36;color:var(--ink)}
+.body p{margin-top:9px}
+.body p:first-child{margin-top:0}
+.body ul{list-style:none;margin-top:6px}
+.body li{position:relative;padding-left:30px;margin-top:6px}
+.body li::before{content:"";position:absolute;left:4px;top:.62em;width:10px;height:10px;border:2px solid var(--line);transform:rotate(45deg)}
+.body strong{color:var(--line);font-weight:800}
+.sub{font-family:"JetBrains Mono",monospace;font-size:22px;letter-spacing:.12em;color:var(--line);margin-top:12px}
+.card{border:2px solid var(--line2);background:var(--panel);padding:30px 36px;position:relative}
+.card h3{font-family:"JetBrains Mono",monospace;font-size:22px;color:var(--line);letter-spacing:.08em;margin-bottom:14px}
+.card.hi{border-color:var(--accent)}
+.card.hi h3{color:var(--accent)}
+.f{font-family:"JetBrains Mono",monospace;font-size:34px;color:var(--ink);padding:14px 0;border-top:1px dashed var(--line2);border-bottom:1px dashed var(--line2);margin:8px 0 14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.shot{display:grid;grid-template-columns:740px 1fr;gap:40px;margin-top:34px;height:650px}
+.imgcard{border:2px solid var(--line2);background:var(--panel);display:flex;align-items:center;justify-content:center;padding:16px;height:100%}
+.imgcard img{max-width:100%;max-height:100%;display:block;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:44px}
+.step{border:2px solid var(--line2);background:var(--panel);padding:30px 28px;height:330px;position:relative}
+.step .n{width:56px;height:56px;border:2px solid var(--accent);color:var(--accent);font-family:"JetBrains Mono",monospace;font-size:24px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.step h4{font-size:27px;font-weight:800;margin-top:20px;line-height:1.2}
+.step p{font-size:24px;color:var(--muted);margin-top:12px;line-height:1.36}
+table{border-collapse:collapse;width:100%;margin-top:30px;font-size:22px;background:var(--panel)}
+th,td{border:1px solid var(--line2);padding:6px 12px;text-align:left;vertical-align:middle;line-height:1.3}
+th{font-family:"JetBrains Mono",monospace;font-size:22px;color:var(--line);letter-spacing:.06em;background:rgba(29,95,168,.08)}
+td:first-child{font-weight:800}
+td.sym{font-family:"JetBrains Mono",monospace;color:var(--accent);text-align:center}
+.foot{position:absolute;left:170px;bottom:34px;font-family:"JetBrains Mono",monospace;font-size:20px;color:var(--muted)}
+.pager{position:absolute;right:170px;bottom:34px;font-family:"JetBrains Mono",monospace;font-size:20px;color:var(--muted)}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.slide.active .reveal{opacity:1;transform:none}
+.slide.active .r2{transition-delay:.15s}.slide.active .r3{transition-delay:.3s}.slide.active .r4{transition-delay:.45s}.slide.active .r5{transition-delay:.6s}
+.draw{stroke-dasharray:3000;stroke-dashoffset:3000;transition:stroke-dashoffset 2.4s cubic-bezier(.6,.1,.3,1) .3s}
+.slide.active .draw{stroke-dashoffset:0}
+.dash{stroke-dasharray:6 8;animation:march 1.6s linear infinite}
+@keyframes march{to{stroke-dashoffset:-28}}
+svg text{font-family:Inter,sans-serif}
+.browser{margin-top:34px;border:2px solid var(--line2);background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(11,31,58,.18);overflow:hidden;height:700px;display:flex;flex-direction:column}
+.browser .bar{height:44px;background:#e9eff6;display:flex;align-items:center;gap:9px;padding:0 18px;border-bottom:1px solid var(--line2)}
+.browser .bar i{width:13px;height:13px;border-radius:50%;background:#c3d0de;display:block}
+.browser .bar span{margin-left:18px;font-family:"JetBrains Mono",monospace;font-size:17px;color:var(--muted)}
+.shotwin{flex:1;overflow:hidden;position:relative}
+.shotwin img{width:100%;display:block;object-fit:cover;object-position:top}
+.bigshot{display:grid;gap:40px;margin-top:30px;align-items:start}
+.bigshot .imgcard{height:auto;display:flex;align-items:flex-start;justify-content:center;padding:14px}
+.bigshot .imgcard img{width:100%;height:100%;object-fit:contain;display:block}
+.fullshot{margin-top:30px;border:2px solid var(--line2);background:#fff;overflow:hidden;box-shadow:0 14px 40px rgba(11,31,58,.14);height:690px}
+.fullshot img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.twocol{column-count:2;column-gap:64px;margin-top:34px}
+.twocol p{break-inside:avoid}
+.fullshot.blend{border:0;background:none;box-shadow:none;overflow:visible}
+.fullshot.blend img{background:none;object-fit:cover;height:100%;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 97%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right,transparent,#000 2.5%,#000 97.5%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 97%,transparent);
+  mask-composite:intersect}
+.vals{width:100%;border-collapse:collapse;margin-top:6px;font-size:24px;background:transparent}
+.vals td{border-bottom:1px solid var(--line2);padding:10px 4px}
+.vals td.v{text-align:right;font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--accent);font-size:26px}
+.vals sub{font-size:16px}
+.btnrow{display:flex;gap:18px;margin-top:22px}
+.live-btn{font-family:Inter,sans-serif;font-size:24px;font-weight:800;padding:16px 34px;border:0;border-radius:12px;background:var(--line);color:#fff;cursor:pointer;pointer-events:auto;box-shadow:0 8px 20px rgba(29,95,168,.25)}
+.live-btn:active{transform:translateY(2px)}
+.live-btn.ghost{background:#fff;color:var(--line);border:2px solid var(--line)}
+.note{margin-top:14px;color:var(--muted)}
+.navhint{position:absolute;left:170px;bottom:60px;font-family:"JetBrains Mono",monospace;font-size:20px;color:var(--muted);display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" width="1920" height="1080"></canvas>
+  <div class="paper"></div>
+  <div class="paper major"></div>
+  <div class="frame"></div>
+
+  <!-- 1 · KAPAK -->
+  <section class="slide active" data-i="1">
+    <div class="tag reveal">ÜRETİM PLANLAMA · REV.01</div>
+    <h1 class="reveal r2">Üret mi,<br><em>Satın Al</em> mı?</h1>
+    <p class="lede reveal r3">Fabrika içinde üretim ile dış tedarik kararını rasyonelleştiren web uygulaması.</p>
+    <div class="names reveal r4">
+      <div><small>01</small>Ahmet Çağıl Karataş</div>
+      <div><small>02</small>Selen Akın</div>
+      <div><small>03</small>Sude Yalçın</div>
+      <div><small>04</small>Esra Ecehan Yılmaz</div>
+    </div>
+  </section>
+
+  <!-- 1b · UYGULAMA GENEL GÖRÜNÜM -->
+  <section class="slide" data-i="1b">
+    <div class="tag reveal">UYGULAMA</div>
+    <h2 class="reveal r2" style="font-size:50px">Tek ekranda girdiler, sonuç ve analiz</h2>
+    <div class="fullshot blend reveal r3" style="height:680px"><img src="img/app2/ozet.jpg" alt="Uygulamanın genel görünümü" style="object-position:top"></div>
+    <div class="foot">Üretim Planlama | Ahmet Çağıl Karataş</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 2 · TEMEL MANTIK (tek sayfa) -->
+  <section class="slide" data-i="2">
+    <div class="tag reveal">TEMEL MANTIK</div>
+    <h2 class="reveal r2" style="font-size:50px">Üretmek mi, Satın Almak mı? (Problemin Özü ve İki Model)</h2>
+    <div class="two" style="margin-top:26px;gap:34px">
+      <div class="card reveal r3" style="padding:24px 28px">
+        <h3>DIŞARIDAN SATIN ALMA · MODEL IV · KLASİK EOQ</h3>
+        <div class="body">
+        <p>Bu seçenekte parçayı dışarıdaki bir tedarikçiye sipariş ederiz. Sipariş geldiği anda partinin tamamı birden depomuza girer.</p>
+        <p>Burada iki zıt maliyet birbiriyle savaşır:</p>
+        <ul>
+          <li><strong>Sık sık azar azar sipariş verirsek:</strong> Depoda az mal bekler ama her seferinde nakliye, fatura ve kabul masrafı öderiz.</li>
+          <li><strong>Seyrek ama dağ gibi sipariş verirsek:</strong> Sipariş masrafı düşer ama bu kez deponun kirası, sigortası ve bağlanan sermaye maliyeti tavan yapar.</li>
+        </ul>
+        <p><strong>Sistem Ne Yapar?</strong> Bu iki zıt masrafı terazide tam dengeleyen en ekonomik sipariş adedini (Q*) belirler.</p>
+        <p><strong>Hedef:</strong> Sipariş açma gideri ile depo stok tutma giderini toplamda en dip seviyeye indiren sipariş miktarını bulmak.</p>
+      </div>
+      </div>
+      <div class="card hi reveal r3" style="padding:24px 28px">
+        <h3 style="color:#c2410c">FABRİKADA ÜRETİM · MODEL II · KADEMELİ EPQ</h3>
+        <div class="body">
+        <p>Bu seçenekte parçayı kendi tezgahlarımızda kendimiz üretiriz. Üretime başlamadan önce makineyi ayarlamak ve kalıp bağlamak için bir 'Setup (Hazırlık)' masrafı yapılır.</p>
+        <p><strong>Üretimin en büyük avantajı:</strong> Dışarıdan aldığımız gibi depoya bir anda mal yığılmaz. Fabrika bir yandan üretirken bir yandan da sevkiyat/kullanım devam eder. Bu sayede depoda satın almadaki kadar stok birikmez!</p>
+        <p><strong>Sistem Ne Yapar?</strong> Kalıp hazırlık masrafını en çok sayıda parçaya bölecek, ama fabrikayı da gereksiz stok yüküne sokmayacak en ideal parti büyüklüğünü (Q*) hesaplar.</p>
+        <p><strong>Hedef:</strong> Kalıp setup masrafı ile kademeli üretimin sağladığı düşük depo yükünü en karlı parti miktarında buluşturmak.</p>
+      </div>
+      </div>
+    </div>
+    <div class="card reveal r4" style="margin-top:22px;padding:18px 28px">
+      <h3 style="color:var(--accent)">NİHAİ KARAR NASIL VERİLİR?</h3>
+      <div class="body">Sistem; her iki seçeneğin birim ürün bedellerini, hazırlık/sipariş giderlerini ve depo stok maliyetlerini toplayarak Yıllık Toplam Faturayı çıkarır. Hangisinin faturası daha düşükse tek tıkla onu önerir ve yılda kaç lira tasarruf edileceğini gerekçesiyle gösterir.</div>
+    </div>
+    <div class="foot">Üretim Planlama | Ahmet Çağıl Karataş</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 4 · SİSTEM HARİTASI -->
+  <section class="slide" data-i="4">
+    <div class="tag reveal">SİSTEM HARİTASI</div>
+    <h2 class="reveal r2">Web Uygulaması Uçtan Uca Nasıl Çalışıyor?</h2>
+    <div class="steps">
+      <div class="step reveal r2"><div class="n">1</div><h4>Güvenli Oturum Açma</h4><p>Yetkisiz kişilerin fabrika maliyetlerini değiştirmesini önlemek için güvenli giriş yapılır.</p></div>
+      <div class="step reveal r3"><div class="n">2</div><h4>Parametre Girişi</h4><p>Yıllık talep, kapasite hızı, birim fiyatlar ve setup masrafları sisteme tanıtılır.</p></div>
+      <div class="step reveal r4"><div class="n">3</div><h4>Anlık Karar ve Sonuç</h4><p>Sistem iki alternatifi teraziye koyar; en ucuz seçeneği ve tasarruf tutarını hemen gösterir.</p></div>
+      <div class="step reveal r5"><div class="n">4</div><h4>Şeffaf Çözüm Adımları</h4><p>Hesaplamanın perde arkası, formül adımları ve fabrikanın çalışma süreleri dökülür.</p></div>
+      <div class="step reveal r2"><div class="n">5</div><h4>Maliyet Eğrisi &amp; Kırılım</h4><p>Miktar büyüdükçe maliyetin nasıl değiştiği ve başabaş (kırılım) noktası grafikleştirilir.</p></div>
+      <div class="step reveal r3"><div class="n">6</div><h4>Duyarlılık (Stres) Testi</h4><p>Pazarda talep veya fiyatlar %30 dalgalanırsa kararın sağlam kalıp kalmadığı test edilir.</p></div>
+      <div class="step reveal r4"><div class="n">7</div><h4>Tedarikçi Kıyaslama</h4><p>Piyasadaki teklifler süre ve kaliteye göre elenip fabrikanın iç üretimiyle yarıştırılır.</p></div>
+      <div class="step reveal r5"><div class="n">8</div><h4>Resmi Yönetim Raporu</h4><p>Tüm analizi tek sayfada resmi özet rapor haline getirir; tek tıkla PDF çıktısı alınır.</p></div>
+    </div>
+    <div class="foot">Üretim Planlama | Ahmet Çağıl Karataş</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 5 · GİRİŞ EKRANI -->
+  <section class="slide" data-i="5 · GİRİŞ EKRANI">
+    <div class="tag reveal">1. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Giriş Ekranı: Sisteme Güvenli Erişim</h2>
+    <div class="bigshot" style="grid-template-columns:900px 1fr">
+      <div class="imgcard reveal r2"><img src="img/app2/giris.jpg" alt="Giriş Ekranı: Sisteme Güvenli Erişim"></div>
+      <div class="body reveal r3">
+        <p class="sub">BU EKRANDA NE YAPILIYOR?</p>
+        <p>Bu ekran uygulamaya ilk adımdır. Fabrikaların maliyet verileri, işçilik tutarları ve tedarikçi teklifleri gizli bilgilerdir. Sistem, yetkisiz kişilerin bu verileri değiştirmesini önlemek amacıyla oturum kontrolüyle başlar.</p>
+        <p>Sol taraftaki panelde sistemin ne yaptığı kısaca özetlenmiştir. Böylece ilk defa giriş yapan biri bile uygulamanın amacını hemen kavrayabilir.</p>
+        <p class="sub">KULLANICI NE YAPACAK?</p>
+        <ul>
+          <li>Tanımlanan Kullanıcı Adı ve Şifre girilir.</li>
+          <li>Şifreler tarayıcıda doğrudan tutulmaz; güvenlik için özetlenmiş (hash) kod olarak saklanır.</li>
+          <li>'Giriş Yap' tıklandığında doğrudan ana hesaplama paneli açılır.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot">Üretim Planlama | Ahmet Çağıl Karataş</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 6 · PARAMETRE TABLOSU -->
+  <section class="slide" data-i="6">
+    <div class="tag reveal">2. ADIM</div>
+    <h2 class="reveal r2" style="font-size:52px">Parametre Girişi: Kullanıcı Hangi Bilgileri Belirler?</h2>
+    <div class="reveal r3">
+    <table>
+      <tr><th>Parametre</th><th>Sembol</th><th>Bu Bilgi Neyi İfade Ediyor?</th><th>İşletme İçin Neden Önemli?</th></tr>
+      <tr><td>Yıllık Talep</td><td class="sym">D</td><td>Planlama döneminde ihtiyaç duyulan kesin toplam adet</td><td>Sipariş sıklığını ve harcanacak toplam ana parayı belirler</td></tr>
+      <tr><td>Üretim Hızı</td><td class="sym">P</td><td>Fabrikanın yıllık azami üretim kapasitesi (P &gt; D şartı)</td><td>Tezgahın ne kadar hızlı olduğunu ve depoda mal birikme hızını belirler</td></tr>
+      <tr><td>Satın Alma Fiyatı</td><td class="sym">c_s</td><td>Dışarıdan hazır alırsak parça başına ödenecek fatura bedeli</td><td>Satın alma faturasının en büyük kalemini (ürün bedeli) oluşturur</td></tr>
+      <tr><td>Üretim Maliyeti</td><td class="sym">c_ü</td><td>Fabrikada 1 adedi üretmenin direkt malzeme ve işçilik gideri</td><td>İç üretim seçeneğindeki temel hammadde ve işçilik faturasıdır</td></tr>
+      <tr><td>Sipariş Maliyeti</td><td class="sym">A_s</td><td>Her satın alma siparişi verildiğinde oluşan sabit kargo/evrak masrafı</td><td>Partiyi büyüterek seyrek sipariş vermeyi teşvik eden güçtür</td></tr>
+      <tr><td>Setup (Hazırlık)</td><td class="sym">A_ü</td><td>Üretim öncesi makineye kalıp bağlama, ayar yapma ve duruş masrafı</td><td>Partiyi büyüterek seyrek kalıp değiştirmeyi teşvik eden güçtür</td></tr>
+      <tr><td>Taşıma Oranı</td><td class="sym">i</td><td>Depolanan ürünün yıllık depo kirası, sigortası ve sermaye faiz oranı</td><td>Partiyi küçük tutarak depoda gereksiz mal bekletmemeyi teşvik eder</td></tr>
+    </table>
+    </div>
+    <div class="card reveal r4" style="margin-top:26px;padding:22px 36px">
+      <div class="body" style="font-size:24px"><strong>DİNAMİK ÇALIŞMA VE ESNEKLİK</strong> Kullanıcı bu alanlardaki sayıları dilediği gibi değiştirebilir. Herhangi bir kutudaki değer değiştiği anda sistem arkada tüm formülleri anında yeniden çözer. Taşıma maliyeti oran i (%) veya doğrudan birim maliyet h ($) olarak esnekçe seçilebilir.</div>
+    </div>
+    <div class="foot">Üretim Planlama | Selen Akın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 7 · SONUÇ EKRANI -->
+  <section class="slide" data-i="7 · SONUÇ EKRANI">
+    <div class="tag reveal">3. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Sonuç Ekranı: Karar Nasıl Sunulur ve Yorumlanır?</h2>
+    <div class="bigshot" style="grid-template-columns:620px 1fr">
+      <div class="imgcard reveal r2"><img src="img/app2/sonuc.jpg" alt="Sonuç Ekranı: Karar Nasıl Sunulur ve Yorumlanır?"></div>
+      <div class="body reveal r3">
+        <p class="sub">ANLIK KARAR ROZETİ</p>
+        <p><strong>KAZANAN SEÇENEK (ÜRET / SATIN AL)</strong></p>
+        <p class="sub">EKRANDA NELER GÖRÜYORUZ?</p>
+        <ul>
+          <li><strong>Büyük Karar Kutusu:</strong> En ucuz seçeneği (Üret ya da Satın Al), yıllık net tasarruf tutarını ve oransal farkı (%) kocaman ilan eder.</li>
+          <li><strong>Karşılaştırma Kartları:</strong> Satın alma ve üretim seçeneklerini yan yana koyar. İkisinin de parti büyüklüğünü (Q*), sipariş/setup giderini, depo masrafını ve toplam maliyetini tek tek gösterir.</li>
+          <li><strong>Kırılım Noktası Metni:</strong> Hangi miktardan sonra kararın değişeceğini net olarak açıklar.</li>
+        </ul>
+        <p class="sub">METNİ KOPYALA ÖZELLİĞİ</p>
+        <p>Sistem, o anki verilere göre resmi bir özet paragrafı oluşturur. 'Metni Kopyala' butonuna basarak bu karar cümlesini doğrudan raporunuza veya yönetim sunumunuza yapıştırabilirsiniz.</p>
+      </div>
+    </div>
+    <div class="foot">Üretim Planlama | Selen Akın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  
+  <section class="slide" data-i="8 · ÇÖZÜM ADIMLARI">
+    <div class="tag reveal">4. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Çözüm Adımları: Sistem Arka Planda Neler Hesaplar?</h2>
+    <div class="bigshot" style="grid-template-columns:620px 1fr">
+      <div class="imgcard reveal r2"><img src="img/app2/adimlar.jpg" alt="Çözüm Adımları: Sistem Arka Planda Neler Hesaplar?"></div>
+      <div class="body reveal r3">
+        <p class="sub">1. SATIN ALMA TARAFINDAKİ 4 ADIM</p>
+        <p>Sistem; 1) Taşıma katsayısını belirler, 2) Maliyet denklemini kurar, 3) Birinci türevi sıfıra eşitleyerek en ucuz sipariş miktarını (Q*) türetir, 4) Sipariş masrafı, depo masrafı ve mal bedelini toplayarak yıllık faturayı çıkarır.</p>
+        <p class="sub">2. ÜRETİM TARAFINDAKİ ZAMAN VE DEPO HESABI</p>
+        <p>Üretim tarafında formülün yanı sıra fabrika için hayati zaman süreleri hesaplanır:</p>
+        <ul>
+          <li><strong>Üretim Süresi (t_1):</strong> Makinenin bir parti için kaç gün aralıksız çalışacağı bulunur.</li>
+          <li><strong>Tüketim Süresi (t_2):</strong> Üretim bittikten sonra depodaki stoğun fabrikayı kaç gün idare edeceği hesaplanır.</li>
+          <li><strong>Tam Döngü Süresi (T):</strong> Fabrikanın yılda kaç kez üretime geçeceği planlanır.</li>
+          <li><strong>Tepe Envanter:</strong> Depoda en fazla kaç adet mal birikeceği netleştirilir.</li>
+        </ul>
+        <p class="sub">BU EKRAN KULLANICIYA NE SAĞLAR?</p>
+        <p>Uygulama bir 'kara kutu' değildir. Kullanıcı hangi sayıyı girerse girsin, hesabın adım adım nasıl yapıldığını ve fabrikanın çalışma sürelerini şeffafça görerek sağlamasını yapabilir.</p>
+      </div>
+    </div>
+    <div class="foot">Üretim Planlama | Selen Akın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 9 · MALİYET EĞRİSİ -->
+  <section class="slide" data-i="9">
+    <div class="tag reveal">5. ADIM</div>
+    <h2 class="reveal r2" style="font-size:52px">Maliyet Eğrisi ve Kırılım Noktası: Hangi Miktarda Hangisi Ucuz?</h2>
+    <div class="shot">
+      <div class="imgcard reveal r2">
+        <svg viewBox="0 0 920 610" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+          <g stroke="rgba(125,211,252,.22)" stroke-width="1.5">
+            <line x1="90" y1="30" x2="90" y2="520"/><line x1="90" y1="520" x2="880" y2="520"/>
+            <line x1="90" y1="400" x2="880" y2="400" class="dash"/><line x1="90" y1="280" x2="880" y2="280" class="dash"/><line x1="90" y1="160" x2="880" y2="160" class="dash"/>
+          </g>
+          <text x="46" y="275" fill="#3f5b7a" font-size="20" transform="rotate(-90 46 275)" text-anchor="middle">Yıllık toplam maliyet ($)</text>
+          <text x="485" y="585" fill="#3f5b7a" font-size="20" text-anchor="middle">Parti büyüklüğü (Q)</text>
+          <path id="pc" class="draw" d="" fill="none" stroke="#1d5fa8" stroke-width="6"/>
+          <path id="pu" class="draw" d="" fill="none" stroke="#b45309" stroke-width="6"/>
+          <circle id="bx" cx="0" cy="0" r="10" fill="#b45309"/>
+          <circle id="bx2" cx="0" cy="0" r="22" fill="none" stroke="#b45309" stroke-width="2" class="dash"/>
+          <text id="bl" x="0" y="0" fill="#b45309" font-size="20" font-family="JetBrains Mono, monospace">KIRILIM</text>
+        </svg>
+      </div>
+      <div class="body reveal r3">
+        <p class="sub">GRAFİK BİZE NE ANLATIYOR?</p>
+        <ul>
+          <li><strong>Yatay Eksen:</strong> Sipariş veya üretim parti büyüklüğü (Q).</li>
+          <li><strong>Dikey Eksen:</strong> O miktardaki yıllık toplam maliyet ($).</li>
+          <li><strong>Mavi Çizgi (Satın Alma):</strong> Başlangıçta düşüktür; fakat parça fiyatı yüksek olduğu için taban seviyesi yukarıda kalır.</li>
+          <li><strong>Turuncu Çizgi (Üretim):</strong> Başta kalıp ayarı yüzünden çok dik başlar; fakat adet büyüdükçe birim tasarruf devreye girer ve hızla aşağı iner.</li>
+          <li>Çizgilerin en alt çukurları en ucuz miktarları gösterir.</li>
+        </ul>
+        <p class="sub">KIRILIM NOKTASI (BREAK-EVEN POINT) MANTIĞI</p>
+        <p>İki eğrinin birbirini kestiği nokta 'Kırılım Noktası'dır:</p>
+        <ul>
+          <li><strong>Kırılım Eşiğinin Altında:</strong> Az sayıda parça gerekiyorsa makineye kalıp bağlamaya değmez; dışarıdan SATIN ALMAK daha ucuzdur.</li>
+          <li><strong>Kırılım Eşiğinin Üstünde:</strong> Yüksek adetlerde parça başı tasarruf setup masrafını ezip geçer; fabrikada ÜRETMEK daha ucuzdur.</li>
+        </ul>
+        <p>Sistem, ihtiyacınız olan miktarın kırılımın sağında mı solunda mı kaldığına bakarak kesin kararı ilan eder.</p>
+      </div>
+    </div>
+    <div class="foot">Üretim Planlama | Sude Yalçın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 10 · DUYARLILIK (görsel) -->
+  <section class="slide" data-i="10 · DUYARLILIK (görsel)">
+    <div class="tag reveal">6. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Duyarlılık Analizi: Değerler Değişirse Ne Yapılır?</h2>
+    <div class="fullshot reveal r3"><img src="img/app2/duyarlilik.jpg" alt="Duyarlılık Analizi: Değerler Değişirse Ne Yapılır?"></div>
+    <div class="foot">Üretim Planlama | Sude Yalçın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 10b · DUYARLILIK (metin) -->
+  <section class="slide" data-i="10b · DUYARLILIK (metin)">
+    <div class="tag reveal">6. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Duyarlılık Analizi: Değerler Değişirse Ne Yapılır?</h2>
+    <div class="body twocol reveal r3">
+        <p class="sub">BU ANALİZ NEDEN ÇOK ÖNEMLİ?</p>
+        <p>Gerçek hayatta satış tahminleri veya hammadde fiyatları tam planladığımız gibi kalmaz; piyasa dalgalanır.</p>
+        <p>Bu ekranda:</p>
+        <ul style="list-style:decimal;padding-left:36px">
+          <li style="list-style:decimal">Sağ üstteki menüden bir değişken seçersiniz (Talep, Fiyat, Setup vb.).</li>
+          <li style="list-style:decimal">Sistem o değişkeni -%30 ile +%30 arasında 7 farklı piyasa senaryosunda test eder.</li>
+          <li style="list-style:decimal">Her satırda sonuçlar yeniden hesaplanır.</li>
+          <li style="list-style:decimal">Amaç: 'Piyasa kötüye giderse kararımız bozulur mu?' sorusunu görmektir.</li>
+        </ul>
+        <p class="sub">KARARIN SAĞLAMLIK (STABİLİTE) KONTROLÜ</p>
+        <p>Tablonun en sağındaki 'Öneri' sütunu taranır:</p>
+        <ul>
+          <li>Eğer tüm satırlarda aynı seçenek yazıyorsa: Sistem '±%30 aralığında karar değişmiyor' mesajı verir; yani yöneticiye 'Piyasa dalgalansa bile aldığınız karar sapa sağlam' güvencesi sağlar.</li>
+          <li>Eğer bir satırda öneri değişiyorsa: Sistem kararın hangi kritik fiyattan veya talep miktarından sonra bozulacağını önceden haber verir.</li>
+        </ul>
+      </div>
+    <div class="foot">Üretim Planlama | Sude Yalçın</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 11 · TEDARİKÇİ (görsel) -->
+  <section class="slide" data-i="11 · TEDARİKÇİ (görsel)">
+    <div class="tag reveal">7. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Tedarikçi Seçimi: Piyasa Teklifleri Nasıl Filtrelenir?</h2>
+    <div class="fullshot reveal r3"><img src="img/app2/tedarikci.jpg" alt="Tedarikçi Seçimi: Piyasa Teklifleri Nasıl Filtrelenir?"></div>
+    <div class="foot">Üretim Planlama | Esra Ecehan Yılmaz</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 11b · TEDARİKÇİ (metin) -->
+  <section class="slide" data-i="11b · TEDARİKÇİ (metin)">
+    <div class="tag reveal">7. ADIM</div>
+    <h2 class="reveal r2" style="font-size:50px">Tedarikçi Seçimi: Piyasa Teklifleri Nasıl Filtrelenir?</h2>
+    <div class="body twocol reveal r3">
+        <p class="sub">BU EKRANDA NE YAPILIYOR?</p>
+        <p>Sadece en ucuz fiyata bakarak tedarikçi seçilmez; mal geç gelirse fabrika durur, kalitesiz mal gelirse fire çıkar!</p>
+        <p>Bu ekranda:</p>
+        <ul style="list-style:decimal;padding-left:36px">
+          <li style="list-style:decimal">5 farklı tedarikçinin fiyat, sipariş masrafı, teslim süresi ve kalite puanı yazılır.</li>
+          <li style="list-style:decimal">Kabul edebileceğiniz en uzun teslim süresi (gün) ve en düşük kalite girilir.</li>
+          <li style="list-style:decimal">'Tedarikçi Öner' butonu şartlara uymayanları eler ve en ekonomik adayı seçer.</li>
+          <li style="list-style:decimal">'Seç' butonu adayın fiyatını tek tıkla ana hesaplayıcıya aktarır.</li>
+        </ul>
+        <p class="sub">TEDARİKÇİ İLE KENDİ ÜRETİMİMİZİN KIYASI</p>
+        <p>Sistem sadece tedarikçileri kendi arasında yarıştırmaz; bulunan en iyi tedarikçiyi fabrikanın kendi üretim maliyetiyle kıyaslar. Pazardaki en avantajlı teklif dahi iç üretimden pahalıysa sistem üretime devam edilmesini tavsiye eder. Ayrıca her tedarikçi için stok tetikleme seviyesini (r = D·τ / 365) hesaplar.</p>
+      </div>
+    <div class="foot">Üretim Planlama | Esra Ecehan Yılmaz</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 12 · RAPOR -->
+  <section class="slide" data-i="12">
+    <div class="tag reveal">8. ADIM</div>
+    <h2 class="reveal r2" style="font-size:52px">Üst Yönetim Raporu: Tek Tıkla Resmi Özet</h2>
+    <div class="shot">
+      <div class="imgcard reveal r2"><img src="img/app/07-rapor.jpg" alt="Rapor"></div>
+      <div class="body reveal r3">
+        <p class="sub">RAPOR PANELİNDE NELER VAR?</p>
+        <p><strong>1. Yönetici Özeti (En Başta)</strong></p>
+        <p>O an ekrandaki güncel verilere göre alınan karar, sağlanacak yıllık tasarruf tutarı ve parti adedi tek paragrafta özetlenir.</p>
+        <p><strong>2. Girdiler Tablosu</strong></p>
+        <p>Analizde kullanılan tüm talep, kapasite, fiyat ve maliyet parametreleri resmi döküm olarak listelenir.</p>
+        <p><strong>3. Karşılaştırmalı Maliyet Tablosu</strong></p>
+        <p>Satın alma ve üretimin sipariş/setup giderleri, depo maliyeti ve ürün bedeli yan yana kıyaslanır.</p>
+        <p class="sub">KULLANIM KOLAYLIĞI VE ÇIKTI</p>
+        <p>Fabrika müdürü veya genel müdür karmaşık formüllerle uğraşmak istemez; kararın gerekçesini ve tasarrufunu görmek ister. Bu rapor, tek tıkla resmi PDF belgesine dönüştürülüp toplantılara götürülebilir.</p>
+      </div>
+    </div>
+    <div class="foot">Üretim Planlama | Esra Ecehan Yılmaz</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 13 · SONUÇ -->
+  <section class="slide" data-i="13">
+    <div class="tag reveal">SONUÇ</div>
+    <h2 class="reveal r2">Sistem Ne Kazandırıyor, Sınırları Neler?</h2>
+    <div class="two" style="grid-template-columns:1fr 1fr 1fr;gap:30px">
+      <div class="card reveal r2" style="padding:28px 30px">
+        <h3>KAZANDIRDIKLARI</h3>
+        <div class="body" style="font-size:24px"><ul>
+          <li><strong>Sezgiselden Bilimsele:</strong> 'Bence üretelim' demek yerine yöneylem matematiğiyle kanıtlanmış karar verir.</li>
+          <li><strong>Hızlı ve Hatasız:</strong> Sayfalarca elle türev hesabı yapmak yerine anında en ucuz yolu gösterir.</li>
+          <li><strong>Para Tasarrufu:</strong> Fazla stok bağlamaktan ve gereksiz kalıp hazırlığından kurtararak sermaye kazandırır.</li>
+        </ul></div>
+      </div>
+      <div class="card reveal r3" style="padding:28px 30px">
+        <h3 style="color:#c2410c">MODELİN SINIRLARI</h3>
+        <div class="body" style="font-size:24px"><ul>
+          <li><strong>Sabit Talep:</strong> Yıl boyunca talebin sabit olduğunu varsayar. Mevsimsel ani patlamalar için emniyet stoğu gerekir.</li>
+          <li><strong>Sabit Fiyat:</strong> Dönem içinde enflasyon veya hammadde zammı olmadığını kabul eder.</li>
+          <li><strong>Depo Hacmi:</strong> Depo alanının sınırsız olduğunu varsayar.</li>
+        </ul></div>
+      </div>
+      <div class="card reveal r4" style="padding:28px 30px">
+        <h3>NERELERDE KULLANILIR?</h3>
+        <div class="body" style="font-size:24px"><ul>
+          <li><strong>İmalat Sanayi:</strong> Fabrikada parça basma ile dışarıdan alma kararlarında.</li>
+          <li><strong>Tedarik Yönetimi:</strong> Hangi tedarikçiden ne sıklıkta sipariş verileceğini planlarken.</li>
+          <li><strong>Üretim Çizelgeleme:</strong> Fabrika tezgah sürelerini ve parti aralıklarını belirlerken.</li>
+        </ul></div>
+      </div>
+    </div>
+    <div class="card hi reveal r5" style="margin-top:34px;padding:26px 36px">
+      <h3>ÖZET VE NİHAİ MESAJ</h3>
+      <div class="body" style="font-size:24px">Geliştirdiğimiz web uygulaması, üretim planlamanın en temel ikilemi olan 'Üret mi, Satın Al mı?' sorusunu; ezberden veya tahminden çıkarıp, kullanıcının gireceği herhangi bir veri seti için saniyeler içinde çözen pratik bir karar konsoludur.</div>
+    </div>
+    <div class="foot">Üretim Planlama | Esra Ecehan Yılmaz</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 13b · CANLI ÖRNEK -->
+  <section class="slide" data-i="13b" id="live">
+    <div class="tag reveal">CANLI ÖRNEK · SINIFTA DENEYİN</div>
+    <h2 class="reveal r2" style="font-size:50px">Bu değerleri uygulamaya girin, sonucu birlikte görelim</h2>
+    <div class="two" style="margin-top:26px;grid-template-columns:1fr 1fr;gap:34px">
+      <div class="card reveal r3" style="padding:24px 30px">
+        <h3>GİRİLECEK DEĞERLER</h3>
+        <table class="vals">
+          <tr><td>Yıllık talep, D</td><td class="v" id="vD"></td></tr>
+          <tr><td>Üretim hızı, P</td><td class="v" id="vP"></td></tr>
+          <tr><td>Sipariş, A<sub>s</sub></td><td class="v" id="vAs"></td></tr>
+          <tr><td>Hazırlık, A<sub>ü</sub></td><td class="v" id="vAu"></td></tr>
+          <tr><td>Satın alma, c<sub>s</sub></td><td class="v" id="vcs"></td></tr>
+          <tr><td>Üretim, c<sub>ü</sub></td><td class="v" id="vcu"></td></tr>
+          <tr><td id="lblI">Taşıma oranı, i (%)</td><td class="v" id="vi"></td></tr>
+        </table>
+      </div>
+      <div class="card hi reveal r3" style="padding:24px 30px">
+        <h3>SONUÇ · ÖĞRETMEN İÇİN</h3>
+        <div class="body">
+          <p>Satın alma toplam maliyeti: <strong id="kS">—</strong></p>
+          <p>Üretim toplam maliyeti: <strong id="kU">—</strong></p>
+          <p>Öneri: <strong id="verdict">—</strong></p>
+          <p class="note" id="reveal" style="display:none">Fark: <strong id="diff">—</strong></p>
+        </div>
+        <div class="btnrow">
+          <button class="live-btn" id="regen" type="button">Yenile</button>
+          <button class="live-btn ghost" id="showAns" type="button">Cevabı göster</button>
+        </div>
+      </div>
+    </div>
+    <div class="foot" id="hint">Girdileri uygulamada ilgili kutulara yazın; i için «Oran i (%)» modunu seçin.</div>
+    <div class="pager pg"></div>
+  </section>
+
+  <!-- 14 · TEŞEKKÜR -->
+  <section class="slide" data-i="14">
+    <div class="tag reveal">ÜRETİM PLANLAMA VE KONTROL ÇALIŞMASI</div>
+    <h1 class="reveal r2" style="font-size:150px">TEŞEKKÜR <em>EDERİZ</em></h1>
+    <p class="lede reveal r3" style="color:var(--ink);font-size:44px">Sorularınızı Yanıtlamaktan Memnuniyet Duyarız</p>
+    <p class="lede reveal r4" style="font-size:30px;margin-top:20px">Dinlediğiniz için teşekkür ederiz. Şimdi sorularınızı ve canlı demo denemelerinizi alabiliriz.</p>
+    <div class="names reveal r5">
+      <div><small>PROJE EKİBİ</small>Ahmet Çağıl Karataş</div>
+      <div><small>&nbsp;</small>Selen Akın</div>
+      <div><small>&nbsp;</small>Sude Yalçın</div>
+      <div><small>&nbsp;</small>Esra Ecehan Yılmaz</div>
+    </div>
+  </section>
+
+  <div class="navhint" id="nav">← → ile gezin</div>
+</div>
+
+<script>
+/* ölçek */
+const stage=document.getElementById('stage');
+function fit(){ const s=Math.min(innerWidth/1920, innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize',fit); fit();
+
+/* sayfa geçişi */
+const slides=[...document.querySelectorAll('.slide')]; let cur=0;
+document.querySelectorAll('.pg').forEach(el=>{});
+function go(i){
+  cur=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  const total=slides.length;
+  document.querySelectorAll('.pager').forEach(p=>p.textContent=String(cur+1).padStart(2,'0')+' / '+String(total).padStart(2,'0'));
+  stage.classList.toggle('hero', cur===0 || cur===slides.length-1);
+  try{localStorage.setItem('deckB-mavi',cur)}catch(e){}
+}
+addEventListener('keydown',e=>{ if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1)} if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1)} });
+addEventListener('click',e=>{ if(e.clientX>innerWidth/2) go(cur+1); else go(cur-1); });
+try{ go(parseInt(localStorage.getItem('deckB-mavi')||'0')) }catch(e){ go(0) }
+
+/* kırılım grafiği (sayfa 9) */
+(function(){
+  const D=10000,As=50,cs=10,hs=2,Au=400,cu=7,P=40000,hu=2;
+  const Ks=Q=>(D/Q)*As+(Q/2)*hs+D*cs, Ku=Q=>(D/Q)*Au+(Q/2)*(1-D/P)*hu+D*cu;
+  const xmin=50,xmax=4000,ymin=60000,ymax=160000;
+  const X=q=>90+(q-xmin)/(xmax-xmin)*790, Y=k=>520-(Math.min(Math.max(k,ymin),ymax)-ymin)/(ymax-ymin)*490;
+  const path=f=>{let d='';for(let q=xmin;q<=xmax;q+=20){const k=f(q);d+=(q===xmin?'M':'L')+X(q).toFixed(1)+' '+Y(k).toFixed(1)+' ';}return d;};
+  document.getElementById('pc').setAttribute('d',path(Ks));
+  document.getElementById('pu').setAttribute('d',path(Ku));
+  const a=0.25,b=30000,c=-3.5e6,Qb=(-b+Math.sqrt(b*b-4*a*c))/(2*a);
+  const bx=X(Qb),by=Y(Ks(Qb));
+  ['bx','bx2'].forEach(id=>{const el=document.getElementById(id);el.setAttribute('cx',bx);el.setAttribute('cy',by);});
+  const l=document.getElementById('bl'); l.setAttribute('x',bx+30); l.setAttribute('y',by-30);
+})();
+
+/* 3D kapak arka planı: ÜRET mi, SATIN AL mı? — dönen terazi, fabrika ve kargo kutuları */
+(function(){
+  const canvas=document.getElementById('gl');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(1920,1080,false);
+  renderer.setClearColor(0xf4f8fc,1);
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(38,1920/1080,.1,500);
+  cam.position.set(0,8,110); cam.lookAt(0,6,0);
+
+  const BLUE=0x1d5fa8, AMB=0xb45309, SOFT=0x9fbfe0;
+  const lm=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o});
+  const edges=(geo,c,o=.95)=>new THREE.LineSegments(new THREE.EdgesGeometry(geo),lm(c,o));
+  const at=(obj,x,y,z=0)=>{obj.position.set(x,y,z);return obj;};
+
+  // terazi: direk, taban, ayak
+  const rig=new THREE.Group(); rig.position.set(30,12,0); rig.scale.setScalar(.56); scene.add(rig);
+  rig.add(at(edges(new THREE.BoxGeometry(1.2,38,1.2),BLUE,.7),0,-19,0));
+  rig.add(at(edges(new THREE.BoxGeometry(34,1.2,7),BLUE,.8),0,-22,0));
+  rig.add(at(edges(new THREE.ConeGeometry(3.4,6,4),AMB,1),0,0,0));
+
+  // kiriş (dönen kısım)
+  const beam=new THREE.Group(); rig.add(beam);
+  beam.add(edges(new THREE.BoxGeometry(72,.9,.9),BLUE,1));
+  beam.add(at(edges(new THREE.SphereGeometry(1.6,12,8),AMB,1),0,0,0));
+
+  function pan(x,color){
+    const g=new THREE.Group(); g.position.x=x; beam.add(g);
+    const chain=new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0,0,0), new THREE.Vector3(-8,-15,0),
+      new THREE.Vector3(0,0,0), new THREE.Vector3(8,-15,0)]);
+    g.add(new THREE.LineSegments(chain,lm(color,.85)));
+    g.add(at(edges(new THREE.CylinderGeometry(10,7.5,1.3,28),color,1),0,-15.6,0));
+    return g;
+  }
+  const panL=pan(-33,BLUE), panR=pan(33,AMB);
+
+  // sol kefe: fabrika (gövde + baca + şerit)
+  panL.add(at(edges(new THREE.BoxGeometry(7,5,5),BLUE,1),-1.5,-18.5,0));
+  panL.add(at(edges(new THREE.BoxGeometry(2,6,2),BLUE,1),2.5,-19,0));
+  panL.add(at(edges(new THREE.BoxGeometry(3.2,2.2,3.2),BLUE,1),-7.5,-19.5,0));
+  // sağ kefe: kargo kutuları
+  panR.add(at(edges(new THREE.BoxGeometry(6,5,5),AMB,1),-1.8,-18.5,0));
+  panR.add(at(edges(new THREE.BoxGeometry(4,3.6,4),AMB,1),4.5,-19.3,0));
+  panR.add(at(edges(new THREE.BoxGeometry(2.4,3.6,2.4),AMB,1),-7.2,-19.3,0));
+
+  // düşen maliyet madeni paraları
+  const coins=[];
+  for(let i=0;i<22;i++){
+    const c=edges(new THREE.TorusGeometry(1.4,.25,6,16),AMB,.55);
+    scene.add(c); coins.push({c,x:(Math.random()-.5)*150,y:Math.random()*90-10,s:.12+Math.random()*.12});
+  }
+
+  let t=0;
+  function frame(){
+    t+=.01;
+    beam.rotation.z=Math.sin(t*.8)*.2;
+    rig.position.y=12+Math.sin(t*.8)*.6;
+    coins.forEach(k=>{ k.y-=k.s; if(k.y<-40){k.y=56;k.x=(Math.random()-.5)*150;} k.c.position.set(k.x,k.y,-6); k.c.rotation.x=t*2; k.c.rotation.y=t*1.5; });
+    cam.position.x=Math.sin(t*.3)*5;
+    cam.lookAt(0,6,0);
+    renderer.render(scene,cam);
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* canlı örnek: rastgele değerler (i (%) ya da birim h ($)) + uygulamanın formülleriyle sonuç */
+(function(){
+  const $=id=>document.getElementById(id);
+  const pick=(a,b,step)=>a+Math.floor(Math.random()*((b-a)/step+1))*step;
+  const fmt=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+  function cand(){
+    const D=pick(1000,5000,100);
+    const P=Math.round(D*(2.5+Math.random()*3.5)/100)*100;
+    const As=pick(2,10,1), Au=pick(20,80,5);
+    const cs=pick(15,40,1), cu=Math.max(5,Math.round(cs*(0.6+Math.random()*0.7)));
+    const useH = Math.random()<0.5;
+    const i=pick(5,25,1), h=pick(10,80,5)/10;
+    const f=1-D/P;
+    // uygulama: i modunda hS=i·cs, hU=i·cu; h modunda hS=hU=h
+    const hS = useH ? h : i/100*cs;
+    const hU = useH ? h : i/100*cu;
+    const KS=Math.sqrt(2*As*D*hS)+D*cs;
+    const KU=Math.sqrt(2*Au*D*f*hU)+D*cu;
+    return {D,P,As,Au,cs,cu,useH,i,h,KS,KU};
+  }
+  function gen(){
+    // öneri dağılımı dengeli olsun: önce hedef sonucu seç, uygun girdi bulunana kadar üret
+    const want = Math.random()<0.5 ? 'Satın al' : 'Üret';
+    let c=cand(), tries=0;
+    while(((c.KS<c.KU)?'Satın al':'Üret')!==want && tries<2000){ c=cand(); tries++; }
+    const {D,P,As,Au,cs,cu,useH,i,h,KS,KU}=c;
+    $('vD').textContent=fmt(D); $('vP').textContent=fmt(P); $('vAs').textContent=fmt(As)+' $';
+    $('vAu').textContent=fmt(Au)+' $'; $('vcs').textContent=fmt(cs)+' $'; $('vcu').textContent=fmt(cu)+' $';
+    if(useH){ $('lblI').textContent='Birim taşıma, h ($)'; $('vi').textContent=fmt(h,1)+' $'; $('hint').textContent='Girdileri uygulamada ilgili kutulara yazın; h için «Birim h ($)» modunu seçin.'; }
+    else { $('lblI').textContent='Taşıma oranı, i (%)'; $('vi').textContent='%'+fmt(i); $('hint').textContent='Girdileri uygulamada ilgili kutulara yazın; i için «Oran i (%)» modunu seçin.'; }
+    $('kS').textContent=fmt(KS)+' $'; $('kU').textContent=fmt(KU)+' $';
+    $('verdict').textContent = KS<KU ? 'Satın al' : 'Üret';
+    $('diff').textContent=fmt(Math.abs(KS-KU))+' $ ('+fmt(Math.abs(KS-KU)/Math.max(KS,KU)*100,2)+'%)';
+    $('reveal').style.display='none';
+    $('showAns').textContent='Cevabı göster';
+    ['kS','kU','verdict'].forEach(id=>$(id).style.visibility='hidden');
+  }
+  $('regen').addEventListener('click',e=>{e.stopPropagation();gen();});
+  $('showAns').addEventListener('click',e=>{
+    e.stopPropagation();
+    const on=$('kS').style.visibility==='hidden';
+    ['kS','kU','verdict'].forEach(id=>$(id).style.visibility=on?'visible':'hidden');
+    $('reveal').style.display=on?'block':'none';
+    $('showAns').textContent=on?'Cevabı gizle':'Cevabı göster';
+  });
+  gen();
+})();
+</script>
+</body>
+</html>
