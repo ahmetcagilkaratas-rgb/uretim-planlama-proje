@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Üret / Satın Al">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Üret mi, Satın Al mı?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: soft grey product canvas, not pure white and not dark. Login is a split screen (pitch left, form right);
+   the calculator is a dashboard with inputs in a rail and results on the canvas.
+   Mint marks the recommended route, coral marks production. */
+:root {
+  --bg: #e6e9ef;
+  --bg-2: #dce1e9;
+  --surface: #f5f6f9;
+  --surface-2: #eceff4;
+  --line: #cbd2dd;
+  --fg: #161a25;
+  --muted: #566079;
+  --mint: #1d3a8f;
+  --mint-ink: #ffffff;
+  --mint-soft: rgba(29, 58, 143, .1);
+  --coral: #d2502d;
+  --coral-soft: rgba(210, 80, 45, .12);
+  --font-ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--bg);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='100'><path d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='rgba(29,58,143,0.07)' stroke-width='1'/><path d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='rgba(29,58,143,0.07)' stroke-width='1'/></svg>");
+  background-size: 56px 100px;
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 40px;
+  min-height: 100%;
+}
+[hidden] { display: none !important; }
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* ---------- login ---------- */
+#login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+#login {
+  --fg: #f2f4fa;
+  --muted: #aab3c8;
+  --line: rgba(255, 255, 255, .14);
+  background-color: #0b0f1c;
+  /* Modern pattern: a fine hexagon lattice and a dot matrix over a graphite fade. */
+  background-image:
+    radial-gradient(rgba(255, 255, 255, .14) 1px, transparent 1.5px),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='100'><path d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='rgba(255,255,255,0.09)' stroke-width='1'/><path d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='rgba(255,255,255,0.09)' stroke-width='1'/></svg>"),
+    linear-gradient(180deg, rgba(8, 11, 18, .55) 0%, rgba(8, 11, 18, .82) 100%);
+  background-size: 22px 22px, 56px 100px, auto;
+  color: var(--fg);
+}
+/* Factory photo: faded behind everything on the login screen. */
+.bg-art {
+  position: absolute; inset: 0; z-index: -3; pointer-events: none;
+  background: url("fabrika.webp") center 35% / cover no-repeat;
+  opacity: .32; filter: saturate(.7) contrast(1.05);
+}
+/* Mesh gradient: slow, blurred colour fields that drift behind the content. */
+#login::before {
+  content: "";
+  position: absolute; inset: -20%; z-index: -2;
+  background:
+    radial-gradient(40% 40% at 20% 25%, rgba(40, 70, 170, .6), transparent 70%),
+    radial-gradient(45% 45% at 82% 15%, rgba(78, 110, 170, .45), transparent 70%),
+    radial-gradient(40% 45% at 72% 88%, rgba(230, 170, 90, .22), transparent 70%),
+    radial-gradient(50% 50% at 12% 92%, rgba(40, 110, 160, .45), transparent 70%);
+  filter: blur(40px);
+  animation: drift 18s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-3%, 2%, 0) scale(1.08); }
+}
+/* Dark grain texture over the mesh. */
+#login::after {
+  content: "";
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  opacity: .22; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+@media (prefers-reduced-motion: reduce) {
+  #login::before { animation: none; }
+}
+/* Login screen uses navy instead of mint. */
+#login {
+  --mint: #1d3a8f;
+  --mint-ink: #ffffff;
+  --mint-soft: rgba(29, 58, 143, .3);
+}
+#login .pitch h1 span { color: #8fa8ff; }
+.login-card { --fg: #161a25; --muted: #566079; --line: #cbd2dd; color: var(--fg); }
+.pitch { padding: 40px 0 8px; display: grid; gap: 16px; align-content: center; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
+.mark {
+  width: 32px; height: 32px; border-radius: 9px; background: var(--mint); color: var(--mint-ink);
+  display: grid; place-items: center; font-family: var(--font-num); font-size: 13px; font-weight: 700;
+}
+.pitch h1 {
+  font-size: clamp(34px, 6vw, 56px); line-height: 1.04; letter-spacing: -.03em; font-weight: 700;
+  margin: 0; text-wrap: balance; max-width: 16ch;
+}
+.pitch h1 span { color: var(--mint); }
+.pitch p { color: var(--muted); margin: 0; max-width: 46ch; font-size: 16px; }
+.pitch ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; color: var(--muted); font-size: 14px; }
+.pitch li { display: flex; gap: 10px; align-items: center; }
+.pitch li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); flex: none; }
+.form-wrap { display: grid; align-content: center; padding: 24px 0 40px; }
+.login-card {
+  width: min(420px, 100%); justify-self: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  padding: 28px 24px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .55);
+}
+.login-card h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+.login-card .lead { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+.login-card label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 500; }
+.login-card input {
+  width: 100%; color: var(--fg); background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 11px 13px; min-width: 0; font-size: 15px;
+}
+.login-card input:focus { border-color: var(--mint); }
+.cta {
+  width: 100%; margin-top: 20px; border: 0; border-radius: 10px; padding: 12px 16px;
+  background: var(--mint); color: var(--mint-ink); font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.cta:hover { filter: brightness(1.06); }
+.login-err { color: var(--coral); font-size: 14px; margin: 14px 0 0; min-height: 1.4em; }
+.foot { color: var(--muted); font-size: 12px; margin-top: 16px; text-align: center; }
+@media (min-width: 900px) {
+  #login { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; }
+  .pitch { padding: 80px 48px 80px max(48px, calc((100vw - 1120px) / 2)); }
+  .form-wrap { padding: 80px max(48px, calc((100vw - 1120px) / 2)) 80px 0; }
+}
+
+/* ---------- app ---------- */
+#app { display: grid; }
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: #0b0f1c;
+  color: #eef1f8;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+.top-in { max-width: 1120px; margin: 0 auto; padding-block: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.top .brand { font-size: 15px; }
+.top .mark { background: #8fa8ff; color: #0b0f1c; }
+.top .btn { background: transparent; color: #eef1f8; border-color: #3a4560; }
+.top .btn:hover { border-color: #8fa8ff; }
+.intro-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.intro-row .intro { flex: 1 1 420px; min-width: 0; }
+.sup-rules { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.sup-rules .field { margin: 0; width: 150px; }
+.sup-table input { width: 96px; font-family: var(--font-num); font-size: 13px; padding: 5px 7px; background: var(--bg-2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
+.sens-table tr.sel td { background: var(--mint-soft); }
+.sens-table tr.best td { font-weight: 600; }
+.sup-advice { padding: 12px 14px; border-radius: 10px; background: var(--mint-soft); border: 1.5px solid #1d3a8f; margin: 0 0 14px; font-size: 14px; }
+.seg { display: inline-flex; gap: 3px; padding: 3px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.seg-btn { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.seg-btn.on { background: var(--surface); color: #1d3a8f; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.btn.report-cta { background: #1d3a8f; color: #ffffff; border-color: #1d3a8f; font-weight: 600; padding: 11px 22px; font-size: 15px; }
+.btn.report-cta:hover { filter: brightness(1.12); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 24px; padding-top: 28px; }
+.intro h1 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; margin: 0 0 8px; line-height: 1.1; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); max-width: 66ch; }
+.grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; } }
+.card { background: var(--surface); border: 2px solid #1d3a8f; border-radius: 16px; padding: 20px; min-width: 0; }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; margin: 0 0 16px; }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+.field .unit { font-family: var(--font-num); font-size: 11px; opacity: .8; }
+.field input {
+  font-family: var(--font-num); font-size: 14px; color: var(--fg);
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; width: 100%; min-width: 0;
+}
+.field input:focus { border-color: var(--mint); }
+.pair { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hint { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+.verdict {
+  display: grid; gap: 6px; padding: 22px; border-radius: 16px;
+  background: var(--mint-soft); border: 1px solid color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.verdict.produce { background: var(--coral-soft); border-color: color-mix(in srgb, var(--coral) 45%, transparent); }
+.verdict .label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+.verdict .big { font-size: clamp(34px, 5vw, 48px); letter-spacing: -.03em; font-weight: 700; color: var(--mint); line-height: 1; }
+.verdict.produce .big { color: var(--coral); }
+.verdict .why { color: var(--fg); font-size: 15px; }
+.err { color: var(--coral); font-size: 14px; margin-top: 12px; }
+.opts { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+@media (min-width: 620px) { .opts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; background: var(--surface-2); }
+.opt.win { border-color: var(--mint); }
+.opt.win.u { border-color: var(--coral); }
+.opt h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; border-radius: 999px; background: var(--mint-soft); color: var(--mint); }
+.tag.u { background: var(--coral-soft); color: var(--coral); }
+.tag:empty { display: none; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; margin: 0; font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; font-family: var(--font-num); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.chart-wrap { margin-top: 20px; overflow-x: auto; }
+.chart-wrap h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; color: var(--muted); }
+svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.note { font-size: 12px; color: var(--muted); margin: 16px 0 0; }
+.res-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.res-head h2 { margin: 0; }
+.steps {
+  display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr);
+  margin: 0 0 20px; padding: 18px; border: 1px dashed var(--line); border-radius: 14px; background: var(--bg-2);
+}
+@media (min-width: 760px) { .steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.steps h3 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+.steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; min-width: 0; }
+.step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; min-width: 0; }
+.step h4 { font-size: 14px; margin: 3px 0 4px; font-weight: 600; }
+.step p { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.sn {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--mint-soft); color: var(--mint);
+  display: grid; place-items: center; font-family: var(--font-num); font-size: 12px; font-weight: 600;
+}
+.math {
+  display: block; font-family: var(--font-num); font-size: 12.5px; color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; overflow-x: auto; white-space: nowrap;
+}
+.decision { grid-column: 1 / -1; font-size: 14px; padding: 12px 14px; border-radius: 10px; background: var(--mint-soft); }
+.decision.produce { background: var(--coral-soft); }
+select {
+  font: inherit; font-size: 14px; color: var(--fg); background: var(--bg-2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%;
+}
+select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.sens-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sens-head .field { margin: 0; min-width: 0; }
+.sum { margin: 0 0 14px; font-size: 14px; }
+.side { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.report {
+  margin: 0; padding: 14px 16px; border: 1.5px solid #1d3a8f; border-radius: 12px; background: var(--surface-2);
+}
+.report-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.report h3 { font-size: 13px; margin: 0; font-weight: 600; }
+.report p { margin: 0; font-size: 14px; line-height: 1.6; user-select: text; }
+.btn.navy { background: #1d3a8f; color: #ffffff; border-color: #1d3a8f; }
+.sheet {
+  position: fixed; inset: 0; z-index: 50; overflow: auto; background: var(--bg);
+  padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+}
+.sheet-bar { max-width: 860px; margin: 0 auto 16px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.doc {
+  max-width: 860px; margin: 0 auto; background: #ffffff; color: #111111;
+  border: 2px solid #1d3a8f; border-radius: 6px; padding: 36px 40px; font-size: 14px; line-height: 1.6;
+}
+.doc h1 { font-size: 24px; margin: 0 0 4px; color: #1d3a8f; letter-spacing: -.01em; }
+.doc .meta { color: #555555; font-size: 13px; margin: 0 0 18px; }
+.doc h2 { font-size: 15px; color: #1d3a8f; border-bottom: 1.5px solid #1d3a8f; padding-bottom: 4px; margin: 24px 0 10px; }
+.doc p { margin: 8px 0; }
+.doc ul { margin: 6px 0; padding-left: 20px; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 4px; }
+.doc th, .doc td { border: 1.5px solid #1d3a8f; padding: 7px 9px; text-align: left; vertical-align: top; }
+.doc th { background: #eef1f8; color: #1d3a8f; font-weight: 600; }
+.doc td.num, .doc th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.doc tr.total td { font-weight: 700; background: #f5f7fc; }
+.doc .callout { border-left: 4px solid #1d3a8f; background: #f3f5fb; padding: 12px 14px; margin: 10px 0; }
+.doc .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 36px; font-size: 13px; }
+.doc .sign div { border-top: 1px solid #111111; padding-top: 6px; }
+@media print {
+  body > *:not(#reportView) { display: none !important; }
+  #reportView { position: static; padding: 0; background: #ffffff; overflow: visible; }
+  .sheet-bar { display: none !important; }
+  .doc { border: 0; border-radius: 0; padding: 0; max-width: none; }
+  @page { margin: 16mm; }
+}
+.table-wrap { overflow-x: auto; }
+.sens-table { width: 100%; border-collapse: collapse; font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sens-table { border: 2px solid #1d3a8f; }
+.sens-table th, .sens-table td { padding: 9px 10px; border: 1.5px solid #1d3a8f; text-align: right; white-space: nowrap; }
+.sens-table thead th { background: var(--surface-2); color: #1d3a8f; font-weight: 600; }
+.sens-table th:first-child, .sens-table td:first-child { text-align: left; }
+.sens-table th { font-size: 12px; }
+.sens-table tr.cur td { font-weight: 600; color: var(--mint); }
+.sens-table tr.flip td { background: var(--coral-soft); }
+</style>
+
+<section id="login" aria-label="Giriş">
+  <div class="bg-art" aria-hidden="true"></div>
+  <div class="pitch">
+    <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
+    <h1>Üret mi, satın al mı? <span>Sayılarla</span> karar verin.</h1>
+    <p>Yıllık toplam maliyeti hesaplayın, ekonomik parti miktarını bulun ve düşük maliyetli seçeneği anında görün.</p>
+    <ul>
+      <li>Satın alma için Model IV, üretim için Model II</li>
+      <li>Optimum sipariş ve üretim miktarı (Q*)</li>
+      <li>Maliyet eğrisi ve kırılım tablosu</li>
+    </ul>
+  </div>
+  <div class="form-wrap">
+    <form class="login-card" id="loginForm" autocomplete="on">
+      <h2>Giriş yap</h2>
+      <p class="lead">Devam etmek için hesap bilgilerinizi girin.</p>
+      <label for="user">Kullanıcı adı</label>
+      <input id="user" name="username" type="text" autocomplete="username" required>
+      <label for="pass">Şifre</label>
+      <input id="pass" name="password" type="password" autocomplete="current-password" required>
+      <button class="cta" type="submit">Giriş yap</button>
+      <p class="login-err" id="loginErr" role="alert"></p>
+    </form>
+  </div>
+</section>
+
+<main id="app" hidden>
+  <div class="top">
+    <div class="top-in">
+      <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
+      <div class="actions">
+        <button class="btn" id="reset" type="button">Hoca örneğini yükle</button>
+        <button class="btn" id="logout" type="button">Çıkış</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="intro-row">
+    <div class="intro">
+      <h1>Üret mi, satın al mı?</h1>
+      <p>Model IV (satın alma) ve Model II (üretim) formülleriyle optimum miktarı bulun ve düşük maliyetli seçeneği görün. Sonuçlar sabit talep ve stok kısıtı olmayan (SKY) varsayımlarda geçerlidir.</p>
+    </div>
+    <button class="btn report-cta" id="reportBtn" type="button">Rapor</button>
+    </div>
+
+    <div class="grid">
+      <div class="side">
+      <section class="card" aria-label="Girdiler">
+        <h2>Girdiler</h2>
+        <div class="field"><label for="D">Yıllık talep, D <span class="unit">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="field"><label for="P">Üretim hızı, P <span class="unit">adet/yıl · P &gt; D</span></label><input id="P" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="pair">
+          <div class="field"><label for="As">Sipariş, A<sub>s</sub> <span class="unit">$/parti</span></label><input id="As" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="Au">Hazırlık, A<sub>ü</sub> <span class="unit">$/parti</span></label><input id="Au" type="number" inputmode="decimal" min="0" step="any"></div>
+        </div>
+        <div class="pair">
+          <div class="field"><label for="cs">Satın alma, c<sub>s</sub> <span class="unit">$/adet</span></label><input id="cs" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="cu">Üretim, c<sub>ü</sub> <span class="unit">$/adet</span></label><input id="cu" type="number" inputmode="decimal" min="0" step="any"></div>
+        </div>
+        <div class="seg" role="group" aria-label="Taşıma maliyeti girişi">
+          <button class="seg-btn on" type="button" data-mode="i">Oran i (%)</button>
+          <button class="seg-btn" type="button" data-mode="h">Birim h ($)</button>
+        </div>
+        <div class="field" id="fieldI"><label for="i">Taşıma oranı, i <span class="unit">% / yıl</span></label><input id="i" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
+        <p class="hint">h = i · c olarak hesaplanır.</p>
+      </section>
+        <div class="report">
+          <div class="report-head">
+            <h3>Rapor metni</h3>
+            <button class="btn" id="copyBtn" type="button">Metni kopyala</button>
+          </div>
+          <p id="reportText"></p>
+        </div>
+      </div>
+
+      <section class="card" aria-live="polite" aria-label="Sonuç">
+        <div class="res-head">
+          <h2>Sonuç</h2>
+          <button class="btn" id="stepsBtn" type="button" aria-expanded="false" aria-controls="steps">Çözüm adımları</button>
+        </div>
+        <div class="steps" id="steps" hidden></div>
+        <div class="verdict" id="verdictBox">
+          <div class="label">Öneri</div>
+          <div class="big" id="verdict">—</div>
+          <div class="why" id="why"></div>
+        </div>
+        <div class="err" id="err" hidden></div>
+
+        <div class="opts">
+          <div class="opt" id="optS">
+            <h3>Satın alma <span class="tag" id="tagS"></span></h3>
+            <dl>
+              <dt>Ekonomik sipariş, Q*</dt><dd id="qS">—</dd>
+              <dt>Sipariş maliyeti, AD/Q</dt><dd id="oS">—</dd>
+              <dt>Stok maliyeti, Qh/2</dt><dd id="hS">—</dd>
+              <dt>Satın alma, D·c<sub>s</sub></dt><dd id="pS">—</dd>
+              <dt><strong>Toplam K*</strong></dt><dd id="kS"><strong>—</strong></dd>
+            </dl>
+          </div>
+          <div class="opt u" id="optU">
+            <h3>Üretim <span class="tag u" id="tagU"></span></h3>
+            <dl>
+              <dt>Ekonomik üretim, Q*</dt><dd id="qU">—</dd>
+              <dt>Hazırlık maliyeti, AD/Q</dt><dd id="oU">—</dd>
+              <dt>Stok maliyeti, Ī·h</dt><dd id="hU">—</dd>
+              <dt>Üretim, D·c<sub>ü</sub></dt><dd id="pU">—</dd>
+              <dt><strong>Toplam K*</strong></dt><dd id="kU"><strong>—</strong></dd>
+            </dl>
+          </div>
+        </div>
+
+        <p class="sum" id="breakeven"></p>
+        <div class="chart-wrap">
+          <h3>Toplam maliyet eğrisi</h3>
+          <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Toplam maliyetin sipariş miktarına göre değişimi"></svg>
+          <div class="legend">
+            <span><span class="sw" style="background:var(--mint)"></span>Satın alma K(Q)</span>
+            <span><span class="sw" style="background:var(--coral)"></span>Üretim K(Q)</span>
+          </div>
+        </div>
+        <p class="note">Satın alma: K(Q) = AD/Q + (Q/2)·i·c<sub>s</sub> + D·c<sub>s</sub>. Üretim: K(Q) = AD/Q + (Q/2)(1 − D/P)·i·c<sub>ü</sub> + D·c<sub>ü</sub>. Q* ve K* kapalı formüllerle hesaplanır.</p>
+      </section>
+    </div>
+    <section class="card sup" aria-label="Tedarikçiler">
+      <div class="sens-head">
+        <h2>Tedarikçiler</h2>
+        <div class="sup-rules">
+          <div class="field"><label for="maxTau">En uzun tedarik süresi <span class="unit">gün</span></label><input id="maxTau" type="number" inputmode="decimal" min="0" step="any" value="14"></div>
+          <div class="field"><label for="minQ">Min. kalite <span class="unit">1–5</span></label><input id="minQ" type="number" inputmode="numeric" min="1" max="5" step="1" value="3"></div>
+          <button class="btn navy" id="supBtn" type="button">Tedarikçi öner</button>
+        </div>
+      </div>
+      <p class="sup-advice" id="supAdvice" hidden></p>
+      <div class="table-wrap"><table class="sens-table sup-table" id="supTable"></table></div>
+      <p class="note">Tablodaki değerler örnektir; kendi teklif bilgilerinizle değiştirin. Kalite puanı sizin değerlendirmenizdir. "Seç" dediğinizde girdi alanlarındaki satın alma birim fiyatı ve sipariş maliyeti o tedarikçiye göre değişir. Taşıma oranı şirket genelindedir ve değişmez. Tablo bu tarayıcıda saklanır.</p>
+    </section>
+
+    <section class="card sens" aria-label="Duyarlılık analizi">
+      <div class="sens-head">
+        <h2>Duyarlılık analizi</h2>
+        <div class="field">
+          <label for="sVar">Değişken</label>
+          <select id="sVar"></select>
+        </div>
+      </div>
+      <div id="sensBody"></div>
+    </section>
+  </div>
+</main>
+
+<section class="sheet" id="reportView" hidden aria-label="Üst yönetim raporu">
+  <div class="sheet-bar">
+    <button class="btn" id="reportClose" type="button">Kapat</button>
+    <button class="btn navy" id="reportPrint" type="button" hidden>Yazdır / PDF olarak kaydet</button>
+  </div>
+  <article class="doc" id="reportBody"></article>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
+const fmt2 = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
+const money = v => fmt.format(Math.round(v)) + " $";
+const HOCA = { D: 2500, P: 10000, As: 5, Au: 50, cs: 25, cu: 22, i: 10 };
+
+/* ---------- login gate ----------
+   Client-side only: it keeps casual visitors out of the page. It is not server security.
+   The password is stored as a SHA-256 hash, not in plain text. */
+const LOGIN_USER = "çağıl";
+const LOGIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function showApp() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  try { sessionStorage.setItem("uretOturum", "1"); } catch (e) {}
+  render();
+}
+
+function showLogin() {
+  $("app").hidden = true;
+  $("login").hidden = false;
+  $("pass").value = "";
+}
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const user = $("user").value.trim().toLocaleLowerCase("tr-TR");
+  const hash = await sha256Hex($("pass").value);
+  if (user === LOGIN_USER && hash === LOGIN_HASH) {
+    $("loginErr").textContent = "";
+    showApp();
+  } else {
+    $("loginErr").textContent = "Kullanıcı adı veya şifre hatalı.";
+    $("pass").focus();
+  }
+});
+
+$("logout").addEventListener("click", () => {
+  try { sessionStorage.removeItem("uretOturum"); } catch (e) {}
+  showLogin();
+});
+
+function load(values) { for (const k in values) $(k).value = values[k]; }
+
+let rateMode = "i";
+
+/* h = i · c in oran modu; girilen h doğrudan kullanılır in h modu. */
+function withRates(v) {
+  v.hS = v.mode === "h" ? v.h : v.i / 100 * v.cs;
+  v.hU = v.mode === "h" ? v.h : v.i / 100 * v.cu;
+  return v;
+}
+
+function read() {
+  const out = { mode: rateMode };
+  for (const k of ["D", "P", "As", "Au", "cs", "cu", "i", "h"]) {
+    const raw = $(k).value.trim();
+    out[k] = raw === "" ? NaN : Number(raw.replace(",", "."));
+  }
+  return withRates(out);
+}
+
+function rateText(v) {
+  return v.mode === "h" ? `stok maliyeti h = ${fmt2.format(v.h)} $/adet-yıl` : `taşıma oranı i = %${fmt2.format(v.i)}`;
+}
+
+function rateRow(v) {
+  return v.mode === "h"
+    ? `<tr><td>Stok maliyeti (birim)</td><td>h</td><td class="num">${fmt2.format(v.h)}</td><td>$/adet-yıl</td></tr>`
+    : `<tr><td>Taşıma oranı</td><td>i</td><td class="num">${fmt2.format(v.i)}</td><td>% / yıl</td></tr>`;
+}
+
+function rateEq(v, cKey, h) {
+  const txt = v.mode === "h"
+    ? `h = ${fmt2.format(h)} $/adet-yıl (doğrudan girildi)`
+    : `h = ${fmt2.format(v.i / 100)} · ${fmt2.format(v[cKey])} = ${fmt2.format(h)} $/adet-yıl`;
+  return `<code class="math">${txt}</code>`;
+}
+
+function compute(v) {
+  const hS = v.hS;
+  const QS = Math.sqrt(2 * v.As * v.D / hS);
+  const KS = Math.sqrt(2 * v.As * v.D * hS) + v.D * v.cs;
+
+  const f = 1 - v.D / v.P;
+  const hU = v.hU;
+  const QU = Math.sqrt(2 * v.Au * v.D / (f * hU));
+  const KU = Math.sqrt(2 * v.Au * v.D * f * hU) + v.D * v.cu;
+
+  return {
+    S: { Q: QS, h: hS, f: 1, K: KS, order: v.As * v.D / QS, stock: QS / 2 * hS, buy: v.D * v.cs },
+    U: { Q: QU, h: hU, f: f, K: KU, order: v.Au * v.D / QU, stock: QU / 2 * f * hU, buy: v.D * v.cu },
+  };
+}
+
+function validate(v) {
+  for (const k of ["D", "P", "As", "Au", "cs", "cu"]) {
+    if (!Number.isFinite(v[k]) || v[k] < 0) return "Tüm alanları geçerli bir sayıyla doldurun (negatif olamaz).";
+  }
+  if (!Number.isFinite(v.hS) || !Number.isFinite(v.hU) || v.hS < 0 || v.hU < 0) return "Taşıma maliyetini (i veya h) geçerli bir sayıyla girin.";
+  if (v.D <= 0) return "Talep D sıfırdan büyük olmalı.";
+  if (v.hS <= 0 || v.hU <= 0) return "Taşıma maliyeti sıfırdan büyük olmalı; aksi halde ekonomik miktar tanımsız olur.";
+  if (v.P <= v.D) return "Üretim hızı P, talep D'den büyük olmalı; aksi halde üretim modeli çalışmaz.";
+  if (v.cs <= 0 || v.cu <= 0) return "Birim maliyetler sıfırdan büyük olmalı.";
+  if (v.As <= 0 || v.Au <= 0) return "Sipariş ve hazırlık maliyetleri sıfırdan büyük olmalı.";
+  return "";
+}
+
+/* Break-even: K_s(Q) = K_ü(Q). Multiplying the difference by Q gives a quadratic in Q. */
+function breakEven(v) {
+  const hS = v.hS;
+  const f = 1 - v.D / v.P;
+  const hU = v.hU;
+  const a = (hS - f * hU) / 2;
+  const b = v.D * (v.cs - v.cu);
+  const c = (v.As - v.Au) * v.D;
+  let roots = [];
+  if (Math.abs(a) < 1e-12) {
+    if (Math.abs(b) > 1e-12) roots = [-c / b];
+  } else {
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const sq = Math.sqrt(disc);
+      roots = [(-b + sq) / (2 * a), (-b - sq) / (2 * a)];
+    }
+  }
+  return roots.filter(q => q > 0 && Number.isFinite(q)).sort((x, y) => x - y);
+}
+
+/* Positive when satın alma is the more expensive option at lot size Q. */
+function costGap(v, Q) {
+  const KS = v.As * v.D / Q + Q * v.hS / 2 + v.D * v.cs;
+  const f = 1 - v.D / v.P;
+  const KU = v.Au * v.D / Q + Q * f * v.hU / 2 + v.D * v.cu;
+  return KS - KU;
+}
+
+function breakEvenText(v) {
+  const roots = breakEven(v);
+  if (roots.length === 0) {
+    return "Kırılım noktası yok: bu girdilerde iki maliyet eğrisi kesişmiyor, karar bütün Q değerlerinde aynı.";
+  }
+  if (roots.length === 1) {
+    const q = roots[0];
+    const left = costGap(v, q * 0.5) < 0 ? "satın alma" : "üretim";
+    const right = costGap(v, q * 2) < 0 ? "satın alma" : "üretim";
+    return `Kırılım noktası Q ≈ ${fmt2.format(q)} adet. Q bu değerin altındayken ${left} daha ucuz, üzerindeyken ${right} daha ucuz.`;
+  }
+  return `Birden fazla kırılım noktası var: ${roots.map(q => fmt2.format(q)).join(" ve ")} adet.`;
+}
+
+/* Ready-to-paste paragraph built from the current results. */
+function reportText(v, r) {
+  const produce = r.U.K < r.S.K;
+  const n = x => fmt2.format(x);
+  const m = x => fmt.format(Math.round(x));
+  const diff = Math.abs(r.S.K - r.U.K);
+  const pct = diff / Math.max(r.S.K, r.U.K) * 100;
+  return `Yıllık talep D = ${m(v.D)} adet, üretim hızı P = ${m(v.P)} adet/yıl ve ${rateText(v)} olarak alınmıştır. ` +
+    `Satın alma seçeneği için (Model IV) ekonomik sipariş miktarı Q* = ${n(r.S.Q)} adet ve yıllık toplam maliyet K* = ${m(r.S.K)} $ bulunmuştur. ` +
+    `Üretim seçeneği için (Model II) ekonomik üretim miktarı Q* = ${n(r.U.Q)} adet ve yıllık toplam maliyet K* = ${m(r.U.K)} $ elde edilmiştir. ` +
+    `${produce ? "Üretim" : "Satın alma"} seçeneği yıllık ${m(diff)} $ (%${n(pct)}) daha düşük maliyetlidir; bu nedenle ${produce ? "üretim" : "satın alma"} önerilmektedir. ` +
+    breakEvenText(v);
+}
+
+/* Executive report for senior management: built from the same inputs and results as the screen. */
+function renderReport(v, r) {
+  const n = x => fmt2.format(x);
+  const m = x => fmt.format(Math.round(x));
+  const produce = r.U.K < r.S.K;
+  const win = produce ? "Üretim" : "Satın alma";
+  const diff = Math.abs(r.S.K - r.U.K);
+  const pct = diff / Math.max(r.S.K, r.U.K) * 100;
+  const today = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  const cycleS = r.S.Q / v.D * 365;
+  const cycleU = r.U.Q / v.D * 365;
+  const Ienb = r.U.Q * (1 - v.D / v.P);
+  const t1 = r.U.Q / v.P * 365;
+  const t2 = Ienb / v.D * 365;
+  const canPrint = ["localhost", "127.0.0.1"].includes(location.hostname);
+  $("reportPrint").hidden = !canPrint;
+
+  $("reportBody").innerHTML = `
+    <h1>Üretim Kararı Raporu</h1>
+    <p class="meta">Konu: Satın alma ile üretim karşılaştırması (Model IV ve Model II) · Tarih: ${today} · Hedef: Üst yönetim</p>
+
+    <h2>1. Yönetici özeti</h2>
+    <div class="callout"><strong>Öneri: ${win}.</strong> ${win} seçeneği yıllık toplam maliyeti ${m(diff)} $ (%${n(pct)}) azaltmaktadır. Optimum parti ${n(produce ? r.U.Q : r.S.Q)} adettir.</div>
+    <p>${breakEvenText(v)}</p>
+
+    <h2>2. Girdiler</h2>
+    <table>
+      <tr><th>Parametre</th><th>Sembol</th><th class="num">Değer</th><th>Birim</th></tr>
+      <tr><td>Yıllık talep</td><td>D</td><td class="num">${m(v.D)}</td><td>adet/yıl</td></tr>
+      <tr><td>Üretim hızı</td><td>P</td><td class="num">${m(v.P)}</td><td>adet/yıl</td></tr>
+      <tr><td>Satın alma birim maliyeti</td><td>c<sub>s</sub></td><td class="num">${n(v.cs)}</td><td>$/adet</td></tr>
+      <tr><td>Üretim birim maliyeti</td><td>c<sub>ü</sub></td><td class="num">${n(v.cu)}</td><td>$/adet</td></tr>
+      <tr><td>Sipariş maliyeti</td><td>A<sub>s</sub></td><td class="num">${n(v.As)}</td><td>$/parti</td></tr>
+      <tr><td>Hazırlık (setup) maliyeti</td><td>A<sub>ü</sub></td><td class="num">${n(v.Au)}</td><td>$/parti</td></tr>
+      ${rateRow(v)}
+    </table>
+
+    <h2>3. Karşılaştırmalı sonuçlar</h2>
+    <table>
+      <tr><th>Ölçüt</th><th class="num">Satın alma (Model IV)</th><th class="num">Üretim (Model II)</th></tr>
+      <tr><td>Optimum parti, Q*</td><td class="num">${n(r.S.Q)} adet</td><td class="num">${n(r.U.Q)} adet</td></tr>
+      <tr><td>Sipariş / hazırlık maliyeti (yıllık)</td><td class="num">${m(r.S.order)} $</td><td class="num">${m(r.U.order)} $</td></tr>
+      <tr><td>Stok taşıma maliyeti (yıllık)</td><td class="num">${m(r.S.stock)} $</td><td class="num">${m(r.U.stock)} $</td></tr>
+      <tr><td>Satın alma / üretim maliyeti (yıllık)</td><td class="num">${m(r.S.buy)} $</td><td class="num">${m(r.U.buy)} $</td></tr>
+      <tr class="total"><td>Toplam yıllık maliyet, K*</td><td class="num">${m(r.S.K)} $</td><td class="num">${m(r.U.K)} $</td></tr>
+      <tr><td>Yıllık sipariş / üretim sayısı, N</td><td class="num">${n(v.D / r.S.Q)}</td><td class="num">${n(v.D / r.U.Q)}</td></tr>
+      <tr><td>Çevrim süresi, T</td><td class="num">${n(cycleS)} gün</td><td class="num">${n(cycleU)} gün</td></tr>
+    </table>
+    <p>Üretim tarafında üretim süresi t<sub>1</sub> ≈ ${n(t1)} gün, stokun tükenme süresi t<sub>2</sub> ≈ ${n(t2)} gün ve en yüksek stok I<sub>enb</sub> ≈ ${n(Ienb)} adettir.</p>
+
+    <h2>4. Varsayımlar</h2>
+    <ul>
+      <li>Yıllık talep sabit ve bilinen kabul edilmiştir.</li>
+      <li>Birim maliyetler ile sipariş ve hazırlık maliyetleri dönem boyunca sabittir.</li>
+      <li>Depo, bütçe ya da kapasite gibi stok kısıtı olmadığı varsayılmıştır (SKY).</li>
+      <li>Satın alma modelinde sipariş anında teslim edildiği, üretim modelinde ise üretim hızının P sabit ve P &gt; D olduğu kabul edilmiştir.</li>
+      <li>Taşıma maliyeti, birim maliyet üzerinden h = i · c olarak hesaplanmıştır.</li>
+      <li>Tedarik süresi ihmal edilmiştir.</li>
+    </ul>
+
+    <h2>5. Öneri ve sonraki adımlar</h2>
+    <ul>
+      <li>${win} seçeneğinin uygulanması için yönetim onayı alınması.</li>
+      <li>Talep, birim maliyet ve taşıma oranı verilerinin satın alma ve muhasebe kayıtlarıyla doğrulanması.</li>
+      <li>${produce
+        ? `Üretim hızının (P = ${m(v.P)} adet/yıl) bu talebi karşılayabildiğinin kapasite planıyla kontrol edilmesi.`
+        : "Tedarikçinin teslim süresi ve sipariş koşullarının netleştirilmesi."}</li>
+      <li>Girdilerdeki değişimlerde kararın yeniden hesaplanması (duyarlılık analizi).</li>
+    </ul>
+
+    <div class="sign">
+      <div>Hazırlayan</div>
+      <div>Onaylayan</div>
+    </div>`;
+}
+
+function chart(r, v) {
+  const svg = $("chart");
+  const W = 640, H = 260, L = 64, R = 16, T = 14, B = 34;
+  const xMax = 2.2 * Math.max(r.S.Q, r.U.Q);
+  const K = (q, s, A) => (v.D / q) * A + (q / 2) * s.f * s.h + s.buy;
+  const xs = Array.from({ length: 160 }, (_, j) => (j + 1) / 160 * xMax);
+  const ys = { S: xs.map(q => K(q, r.S, v.As)), U: xs.map(q => K(q, r.U, v.Au)) };
+  const minY = Math.min(r.S.K, r.U.K);
+  const yLo = minY * 0.995;
+  const yHi = minY * 1.06;
+  const px = q => L + q / xMax * (W - L - R);
+  const py = y => T + (1 - (y - yLo) / (yHi - yLo)) * (H - T - B);
+  const clampY = y => Math.min(Math.max(py(y), T), H - B);
+  const path = arr => arr.map((y, j) => `${j ? "L" : "M"}${px(xs[j]).toFixed(1)},${clampY(y).toFixed(1)}`).join(" ");
+  const ticks = [yLo, (yLo + yHi) / 2, yHi].map(y =>
+    `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" stroke="var(--line)"/>` +
+    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)}</text>`).join("");
+  const mark = (q, col, lab) =>
+    `<line x1="${px(q)}" x2="${px(q)}" y1="${T}" y2="${H - B}" stroke="${col}" stroke-dasharray="3 4" opacity=".7"/>` +
+    `<text x="${px(q)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="${col}" font-family="var(--font-num)">${lab} ${fmt.format(q)}</text>`;
+  const be = breakEven(v)
+    .filter(q => q < xMax)
+    .map(q => {
+      const y = v.D * v.cs + q * v.hS / 2 + v.As * v.D / q;
+      return `<circle cx="${px(q).toFixed(1)}" cy="${clampY(y).toFixed(1)}" r="5" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>`;
+    }).join("");
+  svg.innerHTML =
+    ticks + be +
+    `<path d="${path(ys.S)}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>` +
+    `<path d="${path(ys.U)}" fill="none" stroke="var(--coral)" stroke-width="2.5"/>` +
+    mark(r.S.Q, "var(--mint)", "Q*s") +
+    mark(r.U.Q, "var(--coral)", "Q*ü") +
+    `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">Sipariş/üretim miktarı Q (adet)</text>`;
+}
+
+function renderSteps(v, r) {
+  const n = x => fmt2.format(x);
+  const m = x => fmt.format(Math.round(x));
+  const days = x => fmt.format(Math.round(x * 365));
+  const step = (k, title, body) =>
+    `<li class="step"><span class="sn">${k}</span><div><h4>${title}</h4>${body}</div></li>`;
+  const eq = s => `<code class="math">${s}</code>`;
+
+  const f = r.U.f;
+  const Ienb = r.U.Q * f;
+  const t1 = r.U.Q / v.P;
+  const t2 = Ienb / v.D;
+  const T = r.U.Q / v.D;
+  const produce = r.U.K < r.S.K;
+
+  $("steps").innerHTML = `
+    <div>
+      <h3>Satın alma · Model IV</h3>
+      <ol>
+        ${step(1, "Taşıma maliyeti", `<p>h = i · c<sub>s</sub></p>${rateEq(v, "cs", r.S.h)}`)}
+        ${step(2, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)·h + D·c<sub>s</sub></p>${eq(`K(Q) = ${m(v.As * v.D)}/Q + ${n(r.S.h / 2)}·Q + ${m(v.D * v.cs)}`)}`)}
+        ${step(3, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2AD/h)</p>${eq(`Q* = √(${m(2 * v.As * v.D)} / ${n(r.S.h)}) = ${n(r.S.Q)} adet`)}`)}
+        ${step(4, "Toplam maliyet", `<p>K* = AD/Q* + Q*·h/2 + D·c<sub>s</sub></p>${eq(`K* = ${m(r.S.order)} + ${m(r.S.stock)} + ${m(r.S.buy)} = ${m(r.S.K)} $`)}`)}
+      </ol>
+    </div>
+    <div>
+      <h3>Üretim · Model II</h3>
+      <ol>
+        ${step(1, "Taşıma maliyeti ve üretim payı", `<p>h = i · c<sub>ü</sub>, &nbsp;1 − D/P</p>${rateEq(v, "cu", r.U.h)}${eq(`1 − D/P = ${n(f)}`)}`)}
+        ${step(2, "Üretim ve tükenme dönemleri (Q* için)", `<p>t1 = Q/P, &nbsp;I_enb = Q(1 − D/P), &nbsp;t2 = I_enb/D, &nbsp;T = Q/D</p>${eq(`t1 = ${n(r.U.Q)}/${m(v.P)} = ${n(t1)} yıl ≈ ${days(t1)} gün`)}${eq(`I_enb = ${n(r.U.Q)} · ${n(f)} = ${n(Ienb)} adet`)}${eq(`t2 = ${n(Ienb)}/${m(v.D)} = ${n(t2)} yıl ≈ ${days(t2)} gün`)}${eq(`T = ${n(r.U.Q)}/${m(v.D)} = ${n(T)} yıl = t1 + t2`)}`)}
+        ${step(3, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)(1 − D/P)·h + D·c<sub>ü</sub></p>${eq(`K(Q) = ${m(v.Au * v.D)}/Q + ${n(f * r.U.h / 2)}·Q + ${m(v.D * v.cu)}`)}`)}
+        ${step(4, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2A<sub>ü</sub>D / [(1 − D/P)·h])</p>${eq(`Q* = √(${m(2 * v.Au * v.D)} / ${n(f * r.U.h)}) = ${n(r.U.Q)} adet`)}`)}
+        ${step(5, "Toplam maliyet", `<p>K* = AD/Q* + Ī·h + D·c<sub>ü</sub>, &nbsp;Ī = I_enb/2</p>${eq(`K* = ${m(r.U.order)} + ${m(r.U.stock)} + ${m(r.U.buy)} = ${m(r.U.K)} $`)}`)}
+      </ol>
+    </div>
+    <div class="decision ${produce ? "produce" : ""}">
+      <strong>Karar:</strong> ${produce
+        ? `Üretim daha ucuz. K<sub>ü</sub> = ${m(r.U.K)} $ < K<sub>s</sub> = ${m(r.S.K)} $`
+        : `Satın alma daha ucuz. K<sub>s</sub> = ${m(r.S.K)} $ < K<sub>ü</sub> = ${m(r.U.K)} $`}
+    </div>`;
+}
+
+const SENS_VARS = [
+  ["D", "Talep, D"],
+  ["cs", "Satın alma maliyeti, c_s"],
+  ["cu", "Üretim maliyeti, c_ü"],
+  ["As", "Sipariş maliyeti, A_s"],
+  ["Au", "Hazırlık maliyeti, A_ü"],
+  ["i", "Taşıma oranı, i"],
+];
+
+function renderSens(v0) {
+  const body = $("sensBody");
+  if (validate(v0)) {
+    body.innerHTML = '<p class="hint">Analiz için geçerli girdi girin.</p>';
+    return;
+  }
+  const picked = $("sVar").value;
+  const key = picked === "i" && v0.mode === "h" ? "h" : picked;
+  const varLabel = key === "h" ? "Stok maliyeti, h" : SENS_VARS.find(([k]) => k === key)[1];
+  const base = compute(v0);
+  const baseProduce = base.U.K < base.S.K;
+  const pctTxt = p => (p > 0 ? "+" : "") + Math.round(p * 100) + "%";
+
+  let flipAt = null;
+  const rows = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map(p => {
+    const v = withRates({ ...v0, [key]: v0[key] * (1 + p) });
+    const head = `<td>${pctTxt(p)}</td><td>${fmt2.format(v[key])}</td>`;
+    if (validate(v)) return `<tr>${head}<td colspan="5" class="hint">geçersiz</td></tr>`;
+    const r = compute(v);
+    const produce = r.U.K < r.S.K;
+    const changed = produce !== baseProduce;
+    if (p !== 0 && changed && (flipAt === null || Math.abs(p) < Math.abs(flipAt))) flipAt = p;
+    const cls = p === 0 ? "cur" : changed ? "flip" : "";
+    return `<tr class="${cls}">${head}` +
+      `<td>${fmt2.format(r.S.Q)}</td><td>${fmt.format(Math.round(r.S.K))}</td>` +
+      `<td>${fmt2.format(r.U.Q)}</td><td>${fmt.format(Math.round(r.U.K))}</td>` +
+      `<td>${produce ? "Üret" : "Satın al"}</td></tr>`;
+  }).join("");
+
+  const summary = flipAt === null
+    ? `±30% aralığında karar değişmiyor: ${baseProduce ? "Üret" : "Satın al"}.`
+    : `${varLabel} ${pctTxt(flipAt)} değiştiğinde karar ${baseProduce ? "Satın al" : "Üret"} yönüne dönüyor.`;
+
+  body.innerHTML = `<p class="sum">${summary}</p>
+    <div class="table-wrap"><table class="sens-table">
+      <thead><tr><th>Değişim</th><th>Değer</th><th>Q*s</th><th>K*s ($)</th><th>Q*ü</th><th>K*ü ($)</th><th>Öneri</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+}
+
+/* ---------- Tedarikçiler (örnek veri; kullanıcı düzenleyebilir) ---------- */
+const DEFAULT_SUPPLIERS = [
+  { name: "Tedarikçi A", c: 24, A: 6, tau: 10, q: 4 },
+  { name: "Tedarikçi B", c: 23, A: 8, tau: 21, q: 3 },
+  { name: "Tedarikçi C", c: 25, A: 4, tau: 7, q: 5 },
+  { name: "Tedarikçi D", c: 22, A: 10, tau: 5, q: 2 },
+  { name: "Tedarikçi E", c: 24.5, A: 5, tau: 14, q: 4 },
+];
+let suppliers = DEFAULT_SUPPLIERS.map(x => ({ ...x }));
+try {
+  const saved = JSON.parse(localStorage.getItem("uretTedarikciler") || "null");
+  if (Array.isArray(saved) && saved.length === 5) suppliers = saved;
+} catch (e) {}
+let selectedSup = -1;
+let adviceOpen = false;
+
+function saveSuppliers() {
+  try { localStorage.setItem("uretTedarikciler", JSON.stringify(suppliers)); } catch (e) {}
+}
+
+/* Each supplier is a full Model IV scenario, with the same demand and production inputs as the screen. */
+function supplierResults(base) {
+  return suppliers.map((s, idx) => {
+    const v = withRates({ ...base, cs: s.c, As: s.A });
+    if (validate(v)) return { idx, s, ok: false };
+    const r = compute(v);
+    return { idx, s, ok: true, K: r.S.K, Q: r.S.Q, rop: base.D * s.tau / 365 };
+  });
+}
+
+function supplierEligible(x) {
+  return x.ok && x.s.tau <= Number($("maxTau").value) && x.s.q >= Number($("minQ").value);
+}
+
+function supplierAdvice(base) {
+  if (validate(base)) return "Girdiler eksik ya da hatalı olduğu için öneri üretilemedi.";
+  const res = supplierResults(base);
+  const eligible = res.filter(supplierEligible);
+  if (!eligible.length) return "Tedarik süresi ve kalite koşullarını sağlayan tedarikçi yok. Koşulları gevşetmeyi deneyin.";
+  const best = eligible.reduce((a, b) => (b.K < a.K ? b : a));
+  const prod = compute(base).U.K;
+  const gap = prod - best.K;
+  const m = x => fmt.format(Math.round(x));
+  if (gap >= 0) {
+    return `Önerilen tedarikçi: ${best.s.name}. Yıllık toplam maliyeti K* = ${m(best.K)} $ ile üretimden (${m(prod)} $) ${m(gap)} $ daha düşük; satın alma önerilir. ` +
+      `Bu tedarikçi için yeniden sipariş noktası r = ${fmt2.format(best.rop)} adettir.`;
+  }
+  return `En uygun tedarikçi ${best.s.name} (K* = ${m(best.K)} $) olsa da üretim (${m(prod)} $) ${m(-gap)} $ daha ucuz; üretim önerilir.`;
+}
+
+/* Full table build: runs on load and when a supplier is selected. */
+function buildSupTable() {
+  const rows = suppliers.map((s, idx) => {
+    const inp = (f, val, step) =>
+      `<td><input data-idx="${idx}" data-field="${f}" type="number" inputmode="decimal" step="${step}" min="0" value="${val}"></td>`;
+    return `<tr data-row="${idx}" class="${idx === selectedSup ? "sel" : ""}">` +
+      `<td>${s.name}</td>${inp("c", s.c, "any")}${inp("A", s.A, "any")}${inp("tau", s.tau, "any")}${inp("q", s.q, "1")}` +
+      `<td class="num" data-calc="K">—</td><td class="num" data-calc="Q">—</td><td class="num" data-calc="r">—</td>` +
+      `<td data-calc="status">—</td>` +
+      `<td><button class="btn" data-select="${idx}" type="button">Seç</button></td></tr>`;
+  }).join("");
+  $("supTable").innerHTML =
+    `<thead><tr><th>Tedarikçi</th><th class="num">c ($/adet)</th><th class="num">A ($/parti)</th>` +
+    `<th class="num">τ (gün)</th><th class="num">Kalite (1–5)</th><th class="num">K* ($/yıl)</th><th class="num">Q* (adet)</th>` +
+    `<th class="num">r (adet)</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+  updateSupCells(read());
+}
+
+/* Light update: refreshes numbers and status without rebuilding the inputs, so typing keeps focus. */
+function updateSupCells(base) {
+  const res = supplierResults(base);
+  const eligible = res.filter(supplierEligible);
+  const bestIdx = eligible.length ? eligible.reduce((a, b) => (b.K < a.K ? b : a)).idx : -1;
+  const maxTau = Number($("maxTau").value), minQ = Number($("minQ").value);
+  for (const x of res) {
+    const tr = document.querySelector(`#supTable tr[data-row="${x.idx}"]`);
+    if (!tr) continue;
+    const set = (key, txt) => { tr.querySelector(`[data-calc="${key}"]`).textContent = txt; };
+    set("K", x.ok ? fmt.format(Math.round(x.K)) + " $" : "—");
+    set("Q", x.ok ? fmt2.format(x.Q) : "—");
+    set("r", x.ok ? fmt2.format(x.rop) : "—");
+    let status;
+    if (!x.ok) status = "Girdi hatalı";
+    else if (x.s.tau > maxTau) status = "Süre uygun değil";
+    else if (x.s.q < minQ) status = "Kalite yetersiz";
+    else status = x.idx === bestIdx ? "Öneri" : "Uygun";
+    set("status", status);
+    tr.classList.toggle("best", x.idx === bestIdx);
+  }
+}
+
+function render() {
+  const v = read();
+  renderSens(v);
+  updateSupCells(v);
+  if (adviceOpen) {
+    $("supAdvice").textContent = supplierAdvice(v);
+  }
+  const err = validate(v);
+  $("err").hidden = !err;
+  $("err").textContent = err;
+  if (err) {
+    $("verdict").textContent = "—";
+    $("why").textContent = "";
+    $("breakeven").textContent = "";
+    $("reportText").textContent = "";
+    if (!$("steps").hidden) $("steps").innerHTML = '<p class="hint">Adımları görmek için geçerli girdi girin.</p>';
+    return;
+  }
+
+  const r = compute(v);
+  $("qS").textContent = fmt2.format(r.S.Q);
+  $("oS").textContent = money(r.S.order);
+  $("hS").textContent = money(r.S.stock);
+  $("pS").textContent = money(r.S.buy);
+  $("kS").innerHTML = "<strong>" + money(r.S.K) + "</strong>";
+  $("qU").textContent = fmt2.format(r.U.Q);
+  $("oU").textContent = money(r.U.order);
+  $("hU").textContent = money(r.U.stock);
+  $("pU").textContent = money(r.U.buy);
+  $("kU").innerHTML = "<strong>" + money(r.U.K) + "</strong>";
+
+  const produce = r.U.K < r.S.K;
+  const diff = Math.abs(r.S.K - r.U.K);
+  const pct = diff / Math.max(r.S.K, r.U.K) * 100;
+  $("verdict").textContent = produce ? "Üret" : "Satın al";
+  $("verdictBox").classList.toggle("produce", produce);
+  $("why").textContent = (produce ? "Üretim" : "Satın alma") + " yıllık toplam maliyeti " + money(diff) +
+    " (" + fmt2.format(pct) + "%) daha düşük. Optimum parti: " + fmt2.format(produce ? r.U.Q : r.S.Q) + " adet.";
+  $("tagS").textContent = produce ? "" : "önerilen";
+  $("tagU").textContent = produce ? "önerilen" : "";
+  $("optS").classList.toggle("win", !produce);
+  $("optU").classList.toggle("win", produce);
+  chart(r, v);
+  $("breakeven").textContent = breakEvenText(v);
+  $("reportText").textContent = reportText(v, r);
+  if (!$("steps").hidden) renderSteps(v, r);
+}
+
+for (const id of ["D", "P", "As", "Au", "cs", "cu", "i", "h"]) $(id).addEventListener("input", render);
+function setRateMode(mode) {
+  rateMode = mode;
+  document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  $("fieldI").hidden = mode !== "i";
+  $("fieldH").hidden = mode !== "h";
+  render();
+}
+document.querySelectorAll(".seg-btn").forEach(b => b.addEventListener("click", () => setRateMode(b.dataset.mode)));
+$("reset").addEventListener("click", () => { load(HOCA); render(); });
+$("sVar").innerHTML = SENS_VARS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+$("sVar").addEventListener("change", () => renderSens(read()));
+$("reportBtn").addEventListener("click", () => {
+  const v = read();
+  if (validate(v)) return;
+  renderReport(v, compute(v));
+  $("reportView").hidden = false;
+  $("reportView").scrollTop = 0;
+});
+$("reportClose").addEventListener("click", () => { $("reportView").hidden = true; });
+$("supTable").addEventListener("input", e => {
+  const el = e.target;
+  if (!el.dataset.field) return;
+  const idx = Number(el.dataset.idx);
+  suppliers[idx][el.dataset.field] = Number(el.value.replace(",", "."));
+  saveSuppliers();
+  render();
+});
+$("supTable").addEventListener("click", e => {
+  const btn = e.target.closest("[data-select]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.select);
+  const sup = suppliers[idx];
+  selectedSup = idx;
+  $("cs").value = sup.c;
+  $("As").value = sup.A;
+  buildSupTable();
+  render();
+});
+$("supBtn").addEventListener("click", () => {
+  adviceOpen = true;
+  $("supAdvice").hidden = false;
+  $("supAdvice").textContent = supplierAdvice(read());
+});
+$("maxTau").addEventListener("input", render);
+$("minQ").addEventListener("input", render);
+$("reportPrint").addEventListener("click", () => window.print());
+$("copyBtn").addEventListener("click", async () => {
+  const btn = $("copyBtn");
+  try {
+    await navigator.clipboard.writeText($("reportText").textContent);
+    btn.textContent = "Kopyalandı";
+    setTimeout(() => { btn.textContent = "Metni kopyala"; }, 1600);
+  } catch (e) {
+    const range = document.createRange();
+    range.selectNodeContents($("reportText"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    btn.textContent = "Seçildi, kopyalayın";
+  }
+});
+$("stepsBtn").addEventListener("click", () => {
+  const open = $("steps").hidden;
+  $("steps").hidden = !open;
+  $("stepsBtn").textContent = open ? "Adımları gizle" : "Çözüm adımları";
+  $("stepsBtn").setAttribute("aria-expanded", String(open));
+  render();
+});
+
+buildSupTable();
+load(HOCA);
+try {
+  if (sessionStorage.getItem("uretOturum") === "1") showApp(); else showLogin();
+} catch (e) {
+  showLogin();
+}
+</script>
+
+<button id="installBtn" type="button" hidden style="position:fixed;right:16px;bottom:16px;z-index:50;padding:10px 16px;border:0;border-radius:10px;background:#1e3a5f;color:#fff;font:600 14px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)">Uygulamayı yükle</button>
+<script>
+(function () {
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+  var deferred = null;
+  var btn = document.getElementById("installBtn");
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferred = e;
+    btn.hidden = false;
+  });
+  btn.addEventListener("click", function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.finally(function () {
+      deferred = null;
+      btn.hidden = true;
+    });
+  });
+  window.addEventListener("appinstalled", function () {
+    btn.hidden = true;
+  });
+})();
+</script>
+
+</body>
+</html>
