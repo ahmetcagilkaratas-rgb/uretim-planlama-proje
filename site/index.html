@@ -1081,23 +1081,39 @@ try {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
-  var deferred = null;
   var btn = document.getElementById("installBtn");
+  var deferred = null;
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  btn.hidden = standalone;
+
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
     deferred = e;
-    btn.hidden = false;
-  });
-  btn.addEventListener("click", function () {
-    if (!deferred) return;
-    deferred.prompt();
-    deferred.userChoice.finally(function () {
-      deferred = null;
-      btn.hidden = true;
-    });
   });
   window.addEventListener("appinstalled", function () {
+    deferred = null;
     btn.hidden = true;
+  });
+
+  btn.addEventListener("click", function () {
+    if (deferred) {
+      deferred.prompt();
+      deferred.userChoice.finally(function () { deferred = null; });
+      return;
+    }
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua);
+    var mac = /Macintosh/.test(ua) && !ios;
+    var safari = /^((?!chrome|android).)*safari/i.test(ua);
+    var msg;
+    if (ios) {
+      msg = "Safari'de alttaki Paylaş simgesine dokunup 'Ana Ekrana Ekle' seçeneğini seçin.";
+    } else if (mac && safari) {
+      msg = "Safari'de menüden Dosya → Dock'a Ekle seçeneğini seçin.";
+    } else {
+      msg = "Chrome veya Edge'de adres çubuğunun sağındaki yükle simgesine tıklayıp 'Yükle' deyin.";
+    }
+    alert(msg);
   });
 })();
 </script>
