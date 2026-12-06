@@ -472,6 +472,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit" id="unitH">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
         <p class="hint">h = i · c olarak hesaplanır.</p>
         <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
+        <button class="btn navy" id="paramKaydet" type="button" data-role="yonetici">Parametreleri kaydet</button>
       </section>
       <a class="btn navy" href="#karar">Sonucu gör</a>
     </div>
@@ -798,6 +799,25 @@ async function loadParametreler() {
     render();
   }
 }
+
+/* Yönetici: üretim parametrelerini "varsayilan" satırına kaydeder. */
+$("paramKaydet").addEventListener("click", async () => {
+  const row = {
+    ad: "varsayilan",
+    p: Number($("P").value),
+    c_u: Number($("cu").value),
+    a_u: Number($("Au").value),
+    i: Number($("i").value),
+    h: rateMode === "h" && $("h").value !== "" ? Number($("h").value) : null
+  };
+  if (!(row.p > 0) || row.c_u < 0 || row.a_u < 0 || row.i < 0 || (row.h !== null && row.h < 0)) {
+    showMsg("Parametreler geçersiz: P sıfırdan büyük, diğerleri sıfır veya pozitif olmalı.");
+    return;
+  }
+  const { error } = await sb.from("parametreler").upsert(row, { onConflict: "ad" });
+  if (error) { showMsg("Parametreler kaydedilemedi: " + error.message); return; }
+  showMsg("");
+});
 
 $("supForm").addEventListener("submit", async e => {
   e.preventDefault();
