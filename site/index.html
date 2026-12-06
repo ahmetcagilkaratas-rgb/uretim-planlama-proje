@@ -942,14 +942,14 @@ function buildSupTable() {
       `<td><input data-idx="${idx}" data-field="${f}" type="number" inputmode="decimal" step="${step}" min="0" value="${val}"></td>`;
     return `<tr data-row="${idx}" class="${idx === selectedSup ? "sel" : ""}">` +
       `<td>${s.name}</td>${inp("c", s.c, "any")}${inp("A", s.A, "any")}${inp("tau", s.tau, "any")}${inp("q", s.q, "1")}` +
-      `<td class="num" data-calc="K">—</td><td class="num" data-calc="Q">—</td><td class="num" data-calc="r">—</td>` +
+      `<td class="num" data-calc="K">—</td><td class="num" data-calc="Q">—</td><td class="num" data-calc="T">—</td><td class="num" data-calc="r">—</td>` +
       `<td data-calc="status">—</td>` +
       `<td><button class="btn" data-select="${idx}" type="button">Seç</button></td></tr>`;
   }).join("");
   $("supTable").innerHTML =
     `<thead><tr><th>Tedarikçi</th><th class="num">c ($/adet)</th><th class="num">A ($/parti)</th>` +
     `<th class="num">τ (gün)</th><th class="num">Kalite (1–5)</th><th class="num">K* ($/yıl)</th><th class="num">Q* (adet)</th>` +
-    `<th class="num">r (adet)</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+    `<th class="num">Sipariş aralığı (gün)</th><th class="num">r (adet)</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody>`;
   updateSupCells(read());
 }
 
@@ -965,6 +965,7 @@ function updateSupCells(base) {
     const set = (key, txt) => { tr.querySelector(`[data-calc="${key}"]`).textContent = txt; };
     set("K", x.ok ? fmt.format(Math.round(x.K)) + " $" : "—");
     set("Q", x.ok ? fmt2.format(x.Q) : "—");
+    set("T", x.ok && base.D > 0 ? fmt2.format(365 * x.Q / base.D) : "—");
     set("r", x.ok ? fmt2.format(x.rop) : "—");
     let status;
     if (!x.ok) status = "Girdi hatalı";
