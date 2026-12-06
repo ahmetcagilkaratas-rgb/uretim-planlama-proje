@@ -208,6 +208,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .pnav a:hover { border-color: #1d3a8f; }
 .pnav a.on { background: var(--mint-soft); border-color: #1d3a8f; font-weight: 600; }
 .pnav .pnav-cta { margin-top: 0; }
+.pnav a[hidden] { display: none; }
 .page { display: grid; gap: 20px; align-content: start; min-width: 0; }
 .page[hidden] { display: none; }
 @media (min-width: 900px) {
@@ -383,6 +384,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <a href="#duyarlilik" data-go="duyarlilik">Duyarlılık analizi</a>
     <a href="#tedarikci" data-go="tedarikci">Tedarikçi karşılaştırma</a>
     <a href="#rapor" data-go="rapor">Rapor</a>
+    <a href="#yonetim" data-go="yonetim" data-role="yonetici" hidden>Yönetim</a>
     <a class="btn navy pnav-cta" href="#tedarikci">Tedarikçileri gör</a>
   </aside>
   <div class="wrap">
@@ -486,6 +488,24 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       </section>
     </div>
 
+    <div class="page" data-page="yonetim" data-role="yonetici" hidden>
+      <section class="card" aria-label="Kur girişi">
+        <h2>Kurlar</h2>
+        <p class="note">Kurlar 1 birim para biriminin TL karşılığıdır (TL = 1). Kur, bugünün tarihiyle kaydedilir; aynı gün tekrar girilirse güncellenir.</p>
+        <form id="kurForm" class="sup-rules">
+          <div class="field"><label for="kurPb">Para birimi</label><select id="kurPb"><option value="USD">USD</option><option value="EUR">EUR</option></select></div>
+          <div class="field"><label for="kurOran">Oran (TL)</label><input id="kurOran" type="number" inputmode="decimal" min="0" step="any" required></div>
+          <button class="btn navy" type="submit">Kaydet</button>
+        </form>
+        <div class="table-wrap"><table class="sens-table" id="kurTable"></table></div>
+      </section>
+      <section class="card" aria-label="Değişiklik geçmişi">
+        <h2>Değişiklik geçmişi</h2>
+        <p class="note">Tedarikçi ve parça güncellemeleri. Son 50 kayıt gösterilir.</p>
+        <div class="table-wrap"><table class="sens-table" id="gecmisTable"></table></div>
+      </section>
+    </div>
+
     <div class="page" data-page="tedarikci">
     <section class="card sup" aria-label="Tedarikçiler">
       <div class="sens-head">
@@ -559,16 +579,82 @@ function showApp() {
 
 /* Sayfa yönlendirmesi: adres çubuğundaki #sayfa değerine göre bir sayfa gösterilir.
    Geri ve ileri tuşları tarayıcı geçmişiyle çalışır. */
-const PAGES = ["girdiler", "karar", "kirilim", "duyarlilik", "tedarikci", "rapor"];
+const PAGES = ["girdiler", "karar", "kirilim", "duyarlilik", "tedarikci", "rapor", "yonetim"];
+let myRole = null;
 function route() {
   const hash = location.hash.slice(1);
   const page = PAGES.includes(hash) ? hash : "girdiler";
+  if (page === "yonetim" && myRole && myRole !== "yonetici") { location.hash = "#girdiler"; return; }
   document.querySelectorAll(".page").forEach(el => { el.hidden = el.dataset.page !== page; });
   document.querySelectorAll(".pnav a[data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === page));
   window.scrollTo(0, 0);
   render();
+  if (page === "yonetim" && myRole === "yonetici") { loadKurlar(); loadGecmis(); }
 }
 window.addEventListener("hashchange", route);
+
+/* ---------- Rol ve yönetici ekranı ----------
+   Arayüz yalnızca bilgilendirme amaçlıdır; asıl yetki RLS kurallarındadır. */
+async function loadRole() {
+  const { data: { user } } = await sb.auth.getUser();
+  const { data, error } = await sb.from("profiles").select("rol").eq("id", user.id).single();
+  myRole = error || !data ? null : data.rol;
+  document.querySelectorAll("[data-role]").forEach(el => { el.hidden = myRole !== el.dataset.role; });
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function loadKurlar() {
+  const { data, error } = await sb.from("kurlar").select("para_birimi,oran,tarih").order("tarih", { ascending: false }).order("para_birimi").limit(30);
+  if (error) { $("kurTable").innerHTML = `<tr><td>Kurlar yüklenemedi: ${esc(error.message)}</td></tr>`; return; }
+  const rows = data.map(r => `<tr><td>${esc(r.tarih)}</td><td>${esc(r.para_birimi)}</td><td class="num">${esc(fmt2.format(r.oran))} TL</td></tr>`).join("");
+  $("kurTable").innerHTML = `<thead><tr><th>Tarih</th><th>Para birimi</th><th class="num">1 birim = TL</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Kayıt yok.</td></tr>'}</tbody>`;
+}
+
+$("kurForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const oran = Number($("kurOran").value);
+  if (!(oran > 0)) { showMsg("Kur sıfırdan büyük olmalı."); return; }
+  const d = new Date();
+  const tarih = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const { error } = await sb.from("kurlar").upsert({ para_birimi: $("kurPb").value, oran, tarih }, { onConflict: "para_birimi,tarih" });
+  if (error) { showMsg("Kur kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  $("kurOran").value = "";
+  loadKurlar();
+});
+
+/* Değişen alanları "alan: eski → yeni" biçiminde listeler. */
+function degisenler(eski, yeni) {
+  if (!eski || !yeni) return "";
+  return Object.keys(yeni)
+    .filter(k => k !== "guncelleme" && JSON.stringify(eski[k]) !== JSON.stringify(yeni[k]))
+    .map(k => `${k}: ${eski[k] ?? "—"} → ${yeni[k] ?? "—"}`)
+    .join("; ");
+}
+
+async function loadGecmis() {
+  const { data, error } = await sb.from("degisiklik_gecmisi")
+    .select("tablo_adi,kayit_id,eski_deger,yeni_deger,kullanici_id,zaman")
+    .order("zaman", { ascending: false }).limit(50);
+  if (error) { $("gecmisTable").innerHTML = `<tr><td>Geçmiş yüklenemedi: ${esc(error.message)}</td></tr>`; return; }
+  const ids = [...new Set(data.map(r => r.kullanici_id).filter(Boolean))];
+  const names = {};
+  if (ids.length) {
+    const { data: profs } = await sb.from("profiles").select("id,ad_soyad").in("id", ids);
+    for (const p of profs || []) names[p.id] = p.ad_soyad || p.id;
+  }
+  const rows = data.map(r => {
+    const yeni = r.yeni_deger || {};
+    const kayit = yeni.ad || yeni.parca_kodu || r.kayit_id;
+    return `<tr><td>${esc(new Date(r.zaman).toLocaleString("tr-TR"))}</td>` +
+      `<td>${esc(names[r.kullanici_id] || "—")}</td>` +
+      `<td>${esc(r.tablo_adi)}</td><td>${esc(kayit)}</td>` +
+      `<td>${esc(degisenler(r.eski_deger, r.yeni_deger))}</td></tr>`;
+  }).join("");
+  $("gecmisTable").innerHTML = `<thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Tablo</th><th>Kayıt</th><th>Değişiklik</th></tr></thead>` +
+    `<tbody>${rows || '<tr><td colspan="5">Kayıt yok.</td></tr>'}</tbody>`;
+}
 
 function load(values) { for (const k in values) $(k).value = values[k]; }
 
@@ -1183,6 +1269,8 @@ sb.auth.onAuthStateChange(async (event, session) => {
     /* Veri çağrısı callback'in dışında başlatılır: supabase-js oturum kilidini tutarken
        callback içinde await edilirse istek kilitlenir ve tablo boş kalır. */
     setTimeout(async () => {
+      await loadRole();
+      route();
       await loadSuppliers();
       subscribeSuppliers();
     }, 0);
