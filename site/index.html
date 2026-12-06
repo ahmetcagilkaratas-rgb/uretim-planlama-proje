@@ -217,6 +217,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .dlg h2 { margin: 0 0 14px; font-size: 18px; }
 .dlg-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; grid-column: 1 / -1; }
 .dlg .parca-form .field select { width: 100%; }
+.sup-table select { padding: 5px 7px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); font-size: 13px; }
 .birim-sec { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .birim-sec select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); font-size: 14px; }
 @media (min-width: 700px) {
@@ -692,6 +693,8 @@ $("kurForm").addEventListener("submit", async e => {
   showMsg("");
   $("kurOran").value = "";
   loadKurlar();
+  await loadKurOzet();
+  render();
 });
 
 /* ---------- Satın alımcı ekranı: parça, parametre (salt okunur), tedarikçi ekleme, kur özeti ---------- */
@@ -821,13 +824,20 @@ $("supForm").addEventListener("submit", async e => {
 
 /* Güncel kurların özeti (salt okunur). */
 async function loadKurOzet() {
-  const { data, error } = await sb.from("kurlar").select("para_birimi,oran,tarih").order("tarih", { ascending: false }).limit(20);
+  const { data, error } = await sb.from("kurlar").select("para_birimi,oran,tarih").order("tarih", { ascending: false }).limit(30);
   if (error) { $("kurOzet").textContent = ""; return; }
-  if (!data || !data.length) { $("kurOzet").textContent = "Kur kaydı yok."; return; }
   const latest = {};
-  for (const r of data) if (!latest[r.para_birimi]) latest[r.para_birimi] = r;
+  for (const r of data || []) if (!latest[r.para_birimi]) latest[r.para_birimi] = r;
+  kurTL = { TL: 1 };
+  for (const k of Object.keys(latest)) kurTL[k] = Number(latest[k].oran);
+  const parcalarKur = ["USD", "EUR"].filter(k => latest[k]);
+  if (!parcalarKur.length) {
+    $("kurOzet").textContent = "Kur kaydı yok. Yönetici Kurlar bölümünden kur girmelidir; kurlar girilene kadar USD/EUR tedarikçiler hesaplanmaz.";
+    return;
+  }
   $("kurOzet").textContent = "Güncel kur: " +
-    Object.values(latest).map(r => `1 ${r.para_birimi} = ${fmt2.format(r.oran)} TL (${r.tarih})`).join(" · ");
+    parcalarKur.map(k => `1 ${k} = ${fmt2.format(latest[k].oran)} TL (${latest[k].tarih})`).join(" · ") +
+    ". Tüm tutarlar USD'ye çevrilerek hesaplanır.";
 }
 
 /* Değişen alanları "alan: eski → yeni" biçiminde listeler. */
@@ -1203,13 +1213,23 @@ let adviceOpen = false;
 let supChannel = null;
 
 const fromRow = r => ({
-  id: r.id, name: r.ad, c: Number(r.birim_fiyat_c), A: Number(r.siparis_maliyeti_a),
+  id: r.id, name: r.ad, pb: r.para_birimi || "USD", c: Number(r.birim_fiyat_c), A: Number(r.siparis_maliyeti_a),
   tau: Number(r.teslim_suresi_tau_gun), q: Number(r.kalite_puani)
 });
 const toRow = s => ({
-  ad: s.name, birim_fiyat_c: s.c, siparis_maliyeti_a: s.A,
+  ad: s.name, para_birimi: s.pb || "USD", birim_fiyat_c: s.c, siparis_maliyeti_a: s.A,
   teslim_suresi_tau_gun: s.tau, kalite_puani: s.q
 });
+
+/* Kurlar: kurTL[X] = 1 birim X'in TL karşılığı. Tüm hesaplar USD üzerinden yapılır. */
+let kurTL = { TL: 1 };
+function toUSD(amount, pb) {
+  const p = pb || "USD";
+  if (p === "USD") return amount;
+  const rUsd = kurTL.USD, rPb = kurTL[p];
+  if (!rUsd || !rPb) return NaN;
+  return amount * rPb / rUsd;
+}
 
 /* Tablo boşsa varsayılan örnek tedarikçiler bir kez eklenir (mevcut kayıtlara dokunulmaz). */
 async function loadSuppliers() {
@@ -1256,7 +1276,9 @@ function subscribeSuppliers() {
 /* Each supplier is a full Model IV scenario, with the same demand and production inputs as the screen. */
 function supplierResults(base) {
   return suppliers.map((s, idx) => {
-    const v = withRates({ ...base, cs: s.c, As: s.A });
+    const cU = toUSD(s.c, s.pb), aU = toUSD(s.A, s.pb);
+    if (!isFinite(cU) || !isFinite(aU)) return { idx, s, ok: false, err: "Kur yok" };
+    const v = withRates({ ...base, cs: cU, As: aU });
     if (validate(v)) return { idx, s, ok: false };
     const r = compute(v);
     return { idx, s, ok: true, K: r.S.K, Q: r.S.Q, rop: base.D * s.tau / 365 };
@@ -1289,13 +1311,15 @@ function buildSupTable() {
     const inp = (f, val, step) =>
       `<td><input data-idx="${idx}" data-field="${f}" type="number" inputmode="decimal" step="${step}" min="0" value="${val}"></td>`;
     return `<tr data-row="${idx}" class="${idx === selectedSup ? "sel" : ""}">` +
-      `<td>${s.name}</td>${inp("c", s.c, "any")}${inp("A", s.A, "any")}${inp("tau", s.tau, "any")}${inp("q", s.q, "1")}` +
+      `<td>${s.name}</td>` +
+      `<td><select data-idx="${idx}" data-field="pb">${["USD", "EUR", "TL"].map(c => `<option${c === (s.pb || "USD") ? " selected" : ""}>${c}</option>`).join("")}</select></td>` +
+      `${inp("c", s.c, "any")}${inp("A", s.A, "any")}${inp("tau", s.tau, "any")}${inp("q", s.q, "1")}` +
       `<td class="num" data-calc="K">—</td><td class="num" data-calc="Q">—</td><td class="num" data-calc="T">—</td><td class="num" data-calc="r">—</td>` +
       `<td data-calc="status">—</td>` +
       `<td><button class="btn" data-select="${idx}" type="button">Seç</button></td></tr>`;
   }).join("");
   $("supTable").innerHTML =
-    `<thead><tr><th>Tedarikçi</th><th class="num">c ($/adet)</th><th class="num">A ($/parti)</th>` +
+    `<thead><tr><th>Tedarikçi</th><th>Para</th><th class="num">c (birim fiyat)</th><th class="num">A (sipariş)</th>` +
     `<th class="num">τ (gün)</th><th class="num">Kalite (1–5)</th><th class="num">K* ($/yıl)</th><th class="num">Q* (adet)</th>` +
     `<th class="num">Sipariş aralığı (gün)</th><th class="num">r (adet)</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody>`;
   updateSupCells(read());
@@ -1316,7 +1340,7 @@ function updateSupCells(base) {
     set("T", x.ok && base.D > 0 ? fmt2.format(365 * x.Q / base.D) : "—");
     set("r", x.ok ? fmt2.format(x.rop) : "—");
     let status;
-    if (!x.ok) status = "Girdi hatalı";
+    if (!x.ok) status = x.err || "Girdi hatalı";
     else if (x.s.tau > maxTau) status = "Süre uygun değil";
     else if (x.s.q < minQ) status = "Kalite yetersiz";
     else status = x.idx === bestIdx ? "Öneri" : "Uygun";
@@ -1397,7 +1421,8 @@ $("supTable").addEventListener("input", e => {
   const el = e.target;
   if (!el.dataset.field) return;
   const idx = Number(el.dataset.idx);
-  suppliers[idx][el.dataset.field] = Number(el.value.replace(",", "."));
+  if (el.dataset.field === "pb") suppliers[idx].pb = el.value;
+  else suppliers[idx][el.dataset.field] = Number(el.value.replace(",", "."));
   saveSupplier(idx);
   render();
 });
@@ -1407,8 +1432,9 @@ $("supTable").addEventListener("click", e => {
   const idx = Number(btn.dataset.select);
   const sup = suppliers[idx];
   selectedSup = idx;
-  $("cs").value = sup.c;
-  $("As").value = sup.A;
+  const cU = toUSD(sup.c, sup.pb), aU = toUSD(sup.A, sup.pb);
+  $("cs").value = isFinite(cU) ? +cU.toFixed(4) : sup.c;
+  $("As").value = isFinite(aU) ? +aU.toFixed(4) : sup.A;
   buildSupTable();
   render();
 });
@@ -1478,6 +1504,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
       await loadRole();
       await loadParcalar();
       await loadParametreler();
+      await loadKurOzet();
       route();
       await loadSuppliers();
       subscribeSuppliers();
