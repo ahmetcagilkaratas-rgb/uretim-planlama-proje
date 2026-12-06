@@ -200,6 +200,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 24px; padding-top: 28px; }
 .intro h1 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; margin: 0 0 8px; line-height: 1.1; text-wrap: balance; }
 .intro p { margin: 0; color: var(--muted); max-width: 66ch; }
+/* Sayfalar: solda gezinme paneli, sağda seçili sayfa. Mobilde panel üstte yatay kayar. */
+.shell { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); padding: 0 16px 40px; }
+.shell .wrap { max-width: none; margin: 0; padding: 0; }
+.pnav { display: flex; gap: 6px; overflow-x: auto; padding-top: 20px; }
+.pnav a { display: block; flex: 0 0 auto; padding: 9px 12px; border-radius: 10px; border: 1.5px solid transparent; color: var(--fg); text-decoration: none; font-size: 14px; white-space: nowrap; }
+.pnav a:hover { border-color: #1d3a8f; }
+.pnav a.on { background: var(--mint-soft); border-color: #1d3a8f; font-weight: 600; }
+.pnav .pnav-cta { margin-top: 0; }
+.page { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.page[hidden] { display: none; }
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 220px minmax(0, 1fr); gap: 28px; }
+  .pnav { flex-direction: column; overflow: visible; padding-top: 28px; position: sticky; top: 16px; align-self: start; }
+  .pnav-cta { margin-top: 12px; text-align: center; }
+}
 .grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; } }
 .card { background: var(--surface); border: 2px solid #1d3a8f; border-radius: 16px; padding: 20px; min-width: 0; }
@@ -360,6 +375,16 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     </div>
   </div>
 
+  <div class="shell">
+  <aside class="pnav" aria-label="Sayfalar">
+    <a href="#girdiler" data-go="girdiler">Girdiler</a>
+    <a href="#karar" data-go="karar">Üret mi, satın al mı?</a>
+    <a href="#kirilim" data-go="kirilim">Kırılım noktası</a>
+    <a href="#duyarlilik" data-go="duyarlilik">Duyarlılık analizi</a>
+    <a href="#tedarikci" data-go="tedarikci">Tedarikçi karşılaştırma</a>
+    <a href="#rapor" data-go="rapor">Rapor</a>
+    <a class="btn navy pnav-cta" href="#tedarikci">Tedarikçileri gör</a>
+  </aside>
   <div class="wrap">
     <div class="intro-row">
     <div class="intro">
@@ -369,8 +394,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <button class="btn report-cta" id="reportBtn" type="button">Rapor</button>
     </div>
 
-    <div class="grid">
-      <div class="side">
+    <div class="page" data-page="girdiler">
       <section class="card" aria-label="Girdiler">
         <h2>Girdiler</h2>
         <div class="field"><label for="D">Yıllık talep, D <span class="unit">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
@@ -391,15 +415,10 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
         <p class="hint">h = i · c olarak hesaplanır.</p>
       </section>
-        <div class="report">
-          <div class="report-head">
-            <h3>Rapor metni</h3>
-            <button class="btn" id="copyBtn" type="button">Metni kopyala</button>
-          </div>
-          <p id="reportText"></p>
-        </div>
-      </div>
+      <a class="btn navy" href="#karar">Sonucu gör</a>
+    </div>
 
+    <div class="page" data-page="karar">
       <section class="card" aria-live="polite" aria-label="Sonuç">
         <div class="res-head">
           <h2>Sonuç</h2>
@@ -436,7 +455,6 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
           </div>
         </div>
 
-        <p class="sum" id="breakeven"></p>
         <div class="chart-wrap">
           <h3>Toplam maliyet eğrisi</h3>
           <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Toplam maliyetin sipariş miktarına göre değişimi"></svg>
@@ -448,6 +466,27 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <p class="note">Satın alma: K(Q) = AD/Q + (Q/2)·i·c<sub>s</sub> + D·c<sub>s</sub>. Üretim: K(Q) = AD/Q + (Q/2)(1 − D/P)·i·c<sub>ü</sub> + D·c<sub>ü</sub>. Q* ve K* kapalı formüllerle hesaplanır.</p>
       </section>
     </div>
+
+    <div class="page" data-page="kirilim">
+      <section class="card" aria-label="Kırılım noktası">
+        <h2>Kırılım noktası</h2>
+        <p class="sum" id="breakeven"></p>
+      </section>
+    </div>
+
+    <div class="page" data-page="rapor">
+      <section class="card" aria-label="Rapor metni">
+        <div class="report">
+          <div class="report-head">
+            <h3>Rapor metni</h3>
+            <button class="btn" id="copyBtn" type="button">Metni kopyala</button>
+          </div>
+          <p id="reportText"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="page" data-page="tedarikci">
     <section class="card sup" aria-label="Tedarikçiler">
       <div class="sens-head">
         <h2>Tedarikçiler</h2>
@@ -461,7 +500,9 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       <div class="table-wrap"><table class="sens-table sup-table" id="supTable"></table></div>
       <p class="note">Tablodaki değerler örnektir; kendi teklif bilgilerinizle değiştirin. Kalite puanı sizin değerlendirmenizdir. "Seç" dediğinizde girdi alanlarındaki satın alma birim fiyatı ve sipariş maliyeti o tedarikçiye göre değişir. Taşıma oranı şirket genelindedir ve değişmez. Tablo bu tarayıcıda saklanır.</p>
     </section>
+    </div>
 
+    <div class="page" data-page="duyarlilik">
     <section class="card sens" aria-label="Duyarlılık analizi">
       <div class="sens-head">
         <h2>Duyarlılık analizi</h2>
@@ -472,6 +513,8 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       </div>
       <div id="sensBody"></div>
     </section>
+    </div>
+  </div>
   </div>
 </main>
 
@@ -511,8 +554,21 @@ function showLogin() {
 function showApp() {
   $("login").hidden = true;
   $("app").hidden = false;
+  route();
+}
+
+/* Sayfa yönlendirmesi: adres çubuğundaki #sayfa değerine göre bir sayfa gösterilir.
+   Geri ve ileri tuşları tarayıcı geçmişiyle çalışır. */
+const PAGES = ["girdiler", "karar", "kirilim", "duyarlilik", "tedarikci", "rapor"];
+function route() {
+  const hash = location.hash.slice(1);
+  const page = PAGES.includes(hash) ? hash : "girdiler";
+  document.querySelectorAll(".page").forEach(el => { el.hidden = el.dataset.page !== page; });
+  document.querySelectorAll(".pnav a[data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === page));
+  window.scrollTo(0, 0);
   render();
 }
+window.addEventListener("hashchange", route);
 
 function load(values) { for (const k in values) $(k).value = values[k]; }
 
