@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -337,8 +338,8 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <form class="login-card" id="loginForm" autocomplete="on">
       <h2>Giriş yap</h2>
       <p class="lead">Devam etmek için hesap bilgilerinizi girin.</p>
-      <label for="user">Kullanıcı adı</label>
-      <input id="user" name="username" type="text" autocomplete="username" required>
+      <label for="user">E-posta</label>
+      <input id="user" name="email" type="email" autocomplete="username" required>
       <label for="pass">Şifre</label>
       <input id="pass" name="password" type="password" autocomplete="current-password" required>
       <button class="cta" type="submit">Giriş yap</button>
@@ -348,6 +349,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 </section>
 
 <main id="app" hidden>
+  <p id="dbMsg" role="status" hidden style="margin:0;padding:10px 16px;background:#fde8e6;color:#8a1f14;font-size:14px"></p>
   <div class="top">
     <div class="top-in">
       <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
@@ -488,24 +490,16 @@ const fmt2 = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
 const money = v => fmt.format(Math.round(v)) + " $";
 const HOCA = { D: 2500, P: 10000, As: 5, Au: 50, cs: 25, cu: 22, i: 10 };
 
-/* ---------- login gate ----------
-   Client-side only: it keeps casual visitors out of the page. It is not server security.
-   The password is stored as a SHA-256 hash, not in plain text. */
-const LOGIN_USERS = [
-  { user: "çağıl", hash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4" },
-  { user: "inci sarıçiçek", hash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4" }
-];
+/* ---------- Supabase bağlantısı ----------
+   Publishable (herkese açık) anahtar tarayıcıda kullanılır. Güvenlik RLS kurallarıyla sağlanır.
+   Service role anahtarı bu dosyada kullanılmaz. */
+const SUPABASE_URL = "https://mkjrnfvdbcfssefxmhin.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_uOZPFCmFvyRRsXc8-YEeBA_P0OHlvut";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
-function showApp() {
-  $("login").hidden = true;
-  $("app").hidden = false;
-  try { sessionStorage.setItem("uretOturum", "1"); } catch (e) {}
-  render();
+function showMsg(text) {
+  $("dbMsg").textContent = text;
+  $("dbMsg").hidden = !text;
 }
 
 function showLogin() {
@@ -514,23 +508,11 @@ function showLogin() {
   $("pass").value = "";
 }
 
-$("loginForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  const user = $("user").value.trim().toLocaleLowerCase("tr-TR");
-  const hash = await sha256Hex($("pass").value);
-  if (LOGIN_USERS.some(u => u.user === user && u.hash === hash)) {
-    $("loginErr").textContent = "";
-    showApp();
-  } else {
-    $("loginErr").textContent = "Kullanıcı adı veya şifre hatalı.";
-    $("pass").focus();
-  }
-});
-
-$("logout").addEventListener("click", () => {
-  try { sessionStorage.removeItem("uretOturum"); } catch (e) {}
-  showLogin();
-});
+function showApp() {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  render();
+}
 
 function load(values) { for (const k in values) $(k).value = values[k]; }
 
@@ -865,16 +847,62 @@ const DEFAULT_SUPPLIERS = [
   { name: "Tedarikçi D", c: 22, A: 10, tau: 5, q: 2 },
   { name: "Tedarikçi E", c: 24.5, A: 5, tau: 14, q: 4 },
 ];
-let suppliers = DEFAULT_SUPPLIERS.map(x => ({ ...x }));
-try {
-  const saved = JSON.parse(localStorage.getItem("uretTedarikciler") || "null");
-  if (Array.isArray(saved) && saved.length === 5) suppliers = saved;
-} catch (e) {}
+/* Tedarikçiler Supabase'deki tedarikciler tablosundan yüklenir. Uygulama içindeki alan adları ile
+   veritabanı sütunları arasında çeviri yapılır. */
+let suppliers = [];
 let selectedSup = -1;
 let adviceOpen = false;
+let supChannel = null;
 
-function saveSuppliers() {
-  try { localStorage.setItem("uretTedarikciler", JSON.stringify(suppliers)); } catch (e) {}
+const fromRow = r => ({
+  id: r.id, name: r.ad, c: Number(r.birim_fiyat_c), A: Number(r.siparis_maliyeti_a),
+  tau: Number(r.teslim_suresi_tau_gun), q: Number(r.kalite_puani)
+});
+const toRow = s => ({
+  ad: s.name, birim_fiyat_c: s.c, siparis_maliyeti_a: s.A,
+  teslim_suresi_tau_gun: s.tau, kalite_puani: s.q
+});
+
+/* Tablo boşsa varsayılan örnek tedarikçiler bir kez eklenir (mevcut kayıtlara dokunulmaz). */
+async function loadSuppliers() {
+  let { data, error } = await sb.from("tedarikciler").select("*").order("ad");
+  if (error) { showMsg("Tedarikçiler yüklenemedi: " + error.message); return; }
+  if (!data.length) {
+    const ins = await sb.from("tedarikciler").insert(DEFAULT_SUPPLIERS.map(toRow));
+    if (ins.error) { showMsg("Varsayılan tedarikçiler eklenemedi: " + ins.error.message); return; }
+    ({ data, error } = await sb.from("tedarikciler").select("*").order("ad"));
+    if (error) { showMsg("Tedarikçiler yüklenemedi: " + error.message); return; }
+  }
+  suppliers = data.map(fromRow);
+  selectedSup = -1;
+  buildSupTable();
+  render();
+}
+
+/* Kaydetme: değişiklikler kısa gecikmeyle veritabanına yazılır. */
+const pendingSave = new Map();
+function saveSupplier(idx) {
+  const s = suppliers[idx];
+  if (!s || !s.id) return;
+  clearTimeout(pendingSave.get(s.id));
+  pendingSave.set(s.id, setTimeout(async () => {
+    pendingSave.delete(s.id);
+    const { error } = await sb.from("tedarikciler").update(toRow(s)).eq("id", s.id);
+    if (error) showMsg("Kaydedilemedi: " + error.message + " (değer aralığını kontrol edin: kalite 1–5)");
+    else showMsg("");
+  }, 600));
+}
+
+/* Canlı güncelleme: başka bir ekran değişiklik yaparsa bu ekran da yenilenir. Kullanıcı bir
+   tedarikçi alanını düzenlerken tablo yeniden çizilmez; odak kaybolmasın diye. */
+function subscribeSuppliers() {
+  if (supChannel) return;
+  supChannel = sb.channel("tedarikciler-canli")
+    .on("postgres_changes", { event: "*", schema: "public", table: "tedarikciler" }, () => {
+      if ($("supTable").contains(document.activeElement)) return;
+      loadSuppliers();
+    })
+    .subscribe();
 }
 
 /* Each supplier is a full Model IV scenario, with the same demand and production inputs as the screen. */
@@ -1021,7 +1049,7 @@ $("supTable").addEventListener("input", e => {
   if (!el.dataset.field) return;
   const idx = Number(el.dataset.idx);
   suppliers[idx][el.dataset.field] = Number(el.value.replace(",", "."));
-  saveSuppliers();
+  saveSupplier(idx);
   render();
 });
 $("supTable").addEventListener("click", e => {
@@ -1066,13 +1094,39 @@ $("stepsBtn").addEventListener("click", () => {
   render();
 });
 
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("user").value.trim(),
+    password: $("pass").value
+  });
+  if (error) {
+    $("loginErr").textContent = "Giriş yapılamadı. E-posta ve şifrenizi kontrol edin.";
+    $("pass").focus();
+  }
+});
+
+$("logout").addEventListener("click", async () => {
+  await sb.auth.signOut();
+});
+
 buildSupTable();
 load(HOCA);
-try {
-  if (sessionStorage.getItem("uretOturum") === "1") showApp(); else showLogin();
-} catch (e) {
-  showLogin();
-}
+
+/* Oturum durumu: sayfa açılışında ve giriş/çıkışta çalışır. */
+sb.auth.onAuthStateChange(async (event, session) => {
+  if (!session) {
+    if (supChannel) { sb.removeChannel(supChannel); supChannel = null; }
+    showLogin();
+    return;
+  }
+  if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+    showApp();
+    await loadSuppliers();
+    subscribeSuppliers();
+  }
+});
 </script>
 
 <button id="installBtn" type="button" hidden style="position:fixed;right:16px;bottom:16px;z-index:50;padding:10px 16px;border:0;border-radius:10px;background:#1e3a5f;color:#fff;font:600 14px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)">Uygulamayı yükle</button>
