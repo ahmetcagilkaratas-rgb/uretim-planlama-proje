@@ -209,6 +209,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .pnav a.on { background: var(--mint-soft); border-color: #1d3a8f; font-weight: 600; }
 .pnav .pnav-cta { margin-top: 0; }
 .pnav a[hidden] { display: none; }
+.parca-form, .sup-form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: end; }
+.parca-form .field, .sup-form .field { margin: 0; min-width: 0; }
+.parca-form .btn, .sup-form .btn { justify-self: start; }
+@media (min-width: 700px) {
+  .parca-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sup-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .page { display: grid; gap: 20px; align-content: start; min-width: 0; }
 .page[hidden] { display: none; }
 @media (min-width: 900px) {
@@ -370,7 +377,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <div class="top-in">
       <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
       <div class="actions">
-        <button class="btn" id="reset" type="button">Hoca örneğini yükle</button>
+        <button class="btn" id="reset" type="button" data-role="yonetici">Hoca örneğini yükle</button>
         <button class="btn" id="logout" type="button">Çıkış</button>
       </div>
     </div>
@@ -397,6 +404,24 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     </div>
 
     <div class="page" data-page="girdiler">
+      <section class="card" aria-label="Parça seçimi">
+        <h2>Parça</h2>
+        <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
+        <p class="hint" id="parcaBilgi"></p>
+      </section>
+      <section class="card" aria-label="Parça kaydı">
+        <h2>Parça kaydı</h2>
+        <form id="parcaForm" class="parca-form">
+          <div class="field"><label for="pKod">Parça kodu</label><input id="pKod" type="text" required></div>
+          <div class="field"><label for="pAd">Parça adı</label><input id="pAd" type="text" required></div>
+          <div class="field"><label for="pBirim">Birim</label><input id="pBirim" type="text" value="adet" required></div>
+          <div class="field"><label for="pUrun">Ürün</label><input id="pUrun" type="text"></div>
+          <div class="field"><label for="pD">Yıllık talep, D <span class="unit">birim/yıl</span></label><input id="pD" type="number" inputmode="decimal" min="0" step="any" required></div>
+          <div class="field"><label for="pES">Emniyet stoğu</label><input id="pES" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
+          <button class="btn navy" type="submit">Parçayı kaydet</button>
+        </form>
+        <p class="hint">Aynı parça kodu varsa kayıt güncellenir.</p>
+      </section>
       <section class="card" aria-label="Girdiler">
         <h2>Girdiler</h2>
         <div class="field"><label for="D">Yıllık talep, D <span class="unit">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
@@ -416,6 +441,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field" id="fieldI"><label for="i">Taşıma oranı, i <span class="unit">% / yıl</span></label><input id="i" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
         <p class="hint">h = i · c olarak hesaplanır.</p>
+        <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
       </section>
       <a class="btn navy" href="#karar">Sonucu gör</a>
     </div>
@@ -516,8 +542,21 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
           <button class="btn navy" id="supBtn" type="button">Tedarikçi öner</button>
         </div>
       </div>
+      <p class="sum" id="kurOzet"></p>
       <p class="sup-advice" id="supAdvice" hidden></p>
       <div class="table-wrap"><table class="sens-table sup-table" id="supTable"></table></div>
+      <h3 class="sup-form-title">Yeni tedarikçi ekle</h3>
+      <form id="supForm" class="sup-form">
+        <div class="field"><label for="sAd">Tedarikçi adı</label><input id="sAd" type="text" required></div>
+        <div class="field"><label for="sPb">Para birimi</label><select id="sPb"><option value="USD">USD</option><option value="EUR">EUR</option><option value="TL">TL</option></select></div>
+        <div class="field"><label for="sC">Birim fiyat, c</label><input id="sC" type="number" inputmode="decimal" min="0" step="any" required></div>
+        <div class="field"><label for="sA">Sipariş maliyeti, A</label><input id="sA" type="number" inputmode="decimal" min="0" step="any" required></div>
+        <div class="field"><label for="sTau">Teslim süresi, τ <span class="unit">gün</span></label><input id="sTau" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
+        <div class="field"><label for="sMin">Minimum sipariş</label><input id="sMin" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
+        <div class="field"><label for="sKalite">Kalite (1–5)</label><input id="sKalite" type="number" inputmode="numeric" min="1" max="5" step="1" value="3" required></div>
+        <div class="field"><label for="sParca">Parça</label><select id="sParca"></select></div>
+        <button class="btn navy" type="submit">Tedarikçiyi ekle</button>
+      </form>
       <p class="note">Tablodaki değerler örnektir; kendi teklif bilgilerinizle değiştirin. Kalite puanı sizin değerlendirmenizdir. "Seç" dediğinizde girdi alanlarındaki satın alma birim fiyatı ve sipariş maliyeti o tedarikçiye göre değişir. Taşıma oranı şirket genelindedir ve değişmez. Tablo bu tarayıcıda saklanır.</p>
     </section>
     </div>
@@ -590,6 +629,8 @@ function route() {
   window.scrollTo(0, 0);
   render();
   if (page === "yonetim" && myRole === "yonetici") { loadKurlar(); loadGecmis(); }
+  if (page === "girdiler") loadParcalar();
+  if (page === "tedarikci") loadKurOzet();
 }
 window.addEventListener("hashchange", route);
 
@@ -623,6 +664,107 @@ $("kurForm").addEventListener("submit", async e => {
   $("kurOran").value = "";
   loadKurlar();
 });
+
+/* ---------- Satın alımcı ekranı: parça, parametre (salt okunur), tedarikçi ekleme, kur özeti ---------- */
+let parcalar = [];
+
+async function loadParcalar() {
+  const { data, error } = await sb.from("parcalar").select("*").order("parca_kodu");
+  if (error) { showMsg("Parçalar yüklenemedi: " + error.message); return; }
+  parcalar = data;
+  const sel = $("parcaSec");
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— Parça seçin —</option>' +
+    parcalar.map(p => `<option value="${esc(p.id)}">${esc(p.parca_kodu)} · ${esc(p.parca_adi)}</option>`).join("");
+  if (prev && parcalar.some(p => p.id === prev)) sel.value = prev;
+  $("sParca").innerHTML = '<option value="">— Parça yok —</option>' +
+    parcalar.map(p => `<option value="${esc(p.id)}">${esc(p.parca_kodu)} · ${esc(p.parca_adi)}</option>`).join("");
+  renderParcaBilgi();
+}
+
+function renderParcaBilgi() {
+  const p = parcalar.find(x => x.id === $("parcaSec").value);
+  $("parcaBilgi").textContent = p
+    ? `${p.urun || "Ürün belirtilmemiş"} · birim: ${p.birim} · yıllık talep D = ${fmt.format(p.yillik_talep_d)} · emniyet stoğu = ${fmt.format(p.emniyet_stogu)} ${p.birim}`
+    : "";
+}
+
+$("parcaSec").addEventListener("change", () => {
+  const p = parcalar.find(x => x.id === $("parcaSec").value);
+  if (p) { $("D").value = p.yillik_talep_d; render(); }
+  renderParcaBilgi();
+});
+
+$("parcaForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const row = {
+    parca_kodu: $("pKod").value.trim(),
+    parca_adi: $("pAd").value.trim(),
+    birim: $("pBirim").value.trim(),
+    urun: $("pUrun").value.trim() || null,
+    yillik_talep_d: Number($("pD").value),
+    emniyet_stogu: Number($("pES").value) || 0
+  };
+  const { error } = await sb.from("parcalar").upsert(row, { onConflict: "parca_kodu" });
+  if (error) { showMsg("Parça kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  e.target.reset();
+  $("pBirim").value = "adet";
+  $("pES").value = "0";
+  await loadParcalar();
+});
+
+/* Üretim parametreleri: satın alımcı için salt okunur. Yönetici değerleri değiştirebilir
+   ancak bu sürümde kaydetme henüz bağlı değildir. */
+async function loadParametreler() {
+  const { data, error } = await sb.from("parametreler").select("*").eq("ad", "varsayilan").maybeSingle();
+  if (error) { showMsg("Parametreler yüklenemedi: " + error.message); return; }
+  const kilit = myRole === "satin_alimci";
+  for (const id of ["P", "cu", "Au", "i", "h"]) $(id).disabled = kilit;
+  $("paramNot").hidden = !kilit;
+  if (data) {
+    $("P").value = data.p;
+    $("cu").value = data.c_u;
+    $("Au").value = data.a_u;
+    $("i").value = data.i;
+    if (data.h != null) $("h").value = data.h;
+    render();
+  }
+}
+
+$("supForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const row = {
+    ad: $("sAd").value.trim(),
+    para_birimi: $("sPb").value,
+    birim_fiyat_c: Number($("sC").value),
+    siparis_maliyeti_a: Number($("sA").value),
+    teslim_suresi_tau_gun: Number($("sTau").value) || 0,
+    minimum_siparis: Number($("sMin").value) || 0,
+    kalite_puani: Number($("sKalite").value),
+    parca_id: $("sParca").value || null
+  };
+  const { error } = await sb.from("tedarikciler").insert(row);
+  if (error) { showMsg("Tedarikçi eklenemedi: " + error.message); return; }
+  showMsg("");
+  e.target.reset();
+  $("sPb").value = "USD";
+  $("sTau").value = "0";
+  $("sMin").value = "0";
+  $("sKalite").value = "3";
+  await loadSuppliers();
+});
+
+/* Güncel kurların özeti (salt okunur). */
+async function loadKurOzet() {
+  const { data, error } = await sb.from("kurlar").select("para_birimi,oran,tarih").order("tarih", { ascending: false }).limit(20);
+  if (error) { $("kurOzet").textContent = ""; return; }
+  if (!data || !data.length) { $("kurOzet").textContent = "Kur kaydı yok."; return; }
+  const latest = {};
+  for (const r of data) if (!latest[r.para_birimi]) latest[r.para_birimi] = r;
+  $("kurOzet").textContent = "Güncel kur: " +
+    Object.values(latest).map(r => `1 ${r.para_birimi} = ${fmt2.format(r.oran)} TL (${r.tarih})`).join(" · ");
+}
 
 /* Değişen alanları "alan: eski → yeni" biçiminde listeler. */
 function degisenler(eski, yeni) {
@@ -1270,6 +1412,8 @@ sb.auth.onAuthStateChange(async (event, session) => {
        callback içinde await edilirse istek kilitlenir ve tablo boş kalır. */
     setTimeout(async () => {
       await loadRole();
+      await loadParcalar();
+      await loadParametreler();
       route();
       await loadSuppliers();
       subscribeSuppliers();
