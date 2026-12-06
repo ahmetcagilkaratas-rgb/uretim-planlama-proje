@@ -269,6 +269,11 @@ dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; m
 dt { color: var(--muted); }
 dd { margin: 0; font-family: var(--font-num); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .chart-wrap { margin-top: 20px; overflow-x: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.who { font-size: 13px; color: #c9d1e6; align-self: center; margin-right: 6px; }
+.charts { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bb-row { margin-top: 18px; }
 .chart-wrap h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; color: var(--muted); }
 svg { width: 100%; height: auto; display: block; }
 .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
@@ -362,7 +367,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <ul>
       <li>Satın alma için Model IV, üretim için Model II</li>
       <li>Optimum sipariş ve üretim miktarı (Q*)</li>
-      <li>Maliyet eğrisi ve kırılım tablosu</li>
+      <li>Maliyet eğrisi ve başabaş tablosu</li>
     </ul>
   </div>
   <div class="form-wrap">
@@ -385,7 +390,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <div class="top-in">
       <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
       <div class="actions">
-        <button class="btn" id="reset" type="button" data-role="yonetici">Hoca örneğini yükle</button>
+        <span class="who" id="whoami"></span>
         <button class="btn" id="logout" type="button">Çıkış</button>
       </div>
     </div>
@@ -395,7 +400,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   <aside class="pnav" aria-label="Sayfalar">
     <a href="#girdiler" data-go="girdiler">Girdiler</a>
     <a href="#karar" data-go="karar">Üret mi, satın al mı?</a>
-    <a href="#kirilim" data-go="kirilim">Kırılım noktası</a>
+    <a href="#basabas" data-go="basabas">Başabaş noktası</a>
     <a href="#duyarlilik" data-go="duyarlilik">Duyarlılık analizi</a>
     <a href="#tedarikci" data-go="tedarikci">Tedarikçi karşılaştırma</a>
     <a href="#rapor" data-go="rapor">Rapor</a>
@@ -406,9 +411,8 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     <div class="intro-row">
     <div class="intro">
       <h1>Üret mi, satın al mı?</h1>
-      <p>Model IV (satın alma) ve Model II (üretim) formülleriyle optimum miktarı bulun ve düşük maliyetli seçeneği görün. Sonuçlar sabit talep ve stok kısıtı olmayan (SKY) varsayımlarda geçerlidir.</p>
+      <p>Satın alma (Model IV: dışarıdan tedarik) ile üretim (Model II: kendi üretimi) seçeneklerini karşılaştırın, düşük maliyetli olanı bulun. Sonuçlar sabit talep ve stok kısıtı olmayan (SKY) varsayımlarda geçerlidir.</p>
     </div>
-    <button class="btn report-cta" id="reportBtn" type="button">Rapor</button>
     </div>
 
     <div class="page" data-page="girdiler">
@@ -457,12 +461,12 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field"><label for="D">Yıllık talep, D <span class="unit" id="unitD">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field"><label for="P">Üretim hızı, P <span class="unit">adet/yıl · P &gt; D</span></label><input id="P" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="pair">
-          <div class="field"><label for="As">Sipariş, A<sub>s</sub> <span class="unit">$/parti</span></label><input id="As" type="number" inputmode="decimal" min="0" step="any"></div>
-          <div class="field"><label for="Au">Hazırlık, A<sub>ü</sub> <span class="unit">$/parti</span></label><input id="Au" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="As">Sipariş maliyeti, A<sub>s</sub> <span class="unit">$/parti</span></label><input id="As" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="Au">Hazırlık maliyeti, A<sub>ü</sub> <span class="unit">$/parti</span></label><input id="Au" type="number" inputmode="decimal" min="0" step="any"></div>
         </div>
         <div class="pair">
-          <div class="field"><label for="cs">Satın alma, c<sub>s</sub> <span class="unit" id="unitCs">$/adet</span></label><input id="cs" type="number" inputmode="decimal" min="0" step="any"></div>
-          <div class="field"><label for="cu">Üretim, c<sub>ü</sub> <span class="unit" id="unitCu">$/adet</span></label><input id="cu" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="cs">Satın alma birim fiyatı, c<sub>s</sub> <span class="unit" id="unitCs">$/adet</span></label><input id="cs" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="cu">Üretim birim fiyatı, c<sub>ü</sub> <span class="unit" id="unitCu">$/adet</span></label><input id="cu" type="number" inputmode="decimal" min="0" step="any"></div>
         </div>
         <div class="seg" role="group" aria-label="Taşıma maliyeti girişi">
           <button class="seg-btn on" type="button" data-mode="i">Oran i (%)</button>
@@ -471,6 +475,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field" id="fieldI"><label for="i">Taşıma oranı, i <span class="unit">% / yıl</span></label><input id="i" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit" id="unitH">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
         <p class="hint">h = i · c olarak hesaplanır.</p>
+        <p class="hint" id="startHint">Başlamak için yukarıdan bir parça seçin ya da yıllık talep D ve üretim hızı P değerlerini girin. P, D'den büyük olmalıdır.</p>
         <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
         <button class="btn navy" id="paramKaydet" type="button" data-role="yonetici">Parametreleri kaydet</button>
       </section>
@@ -507,34 +512,49 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
             <dl>
               <dt>Ekonomik üretim, Q*</dt><dd id="qU">—</dd>
               <dt>Hazırlık maliyeti, AD/Q</dt><dd id="oU">—</dd>
-              <dt>Stok maliyeti, Ī·h</dt><dd id="hU">—</dd>
+              <dt>Stok maliyeti, I<sub>ort</sub>·h</dt><dd id="hU">—</dd>
               <dt>Üretim, D·c<sub>ü</sub></dt><dd id="pU">—</dd>
               <dt><strong>Toplam K*</strong></dt><dd id="kU"><strong>—</strong></dd>
             </dl>
           </div>
         </div>
 
-        <div class="chart-wrap">
-          <h3>Toplam maliyet eğrisi</h3>
-          <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Toplam maliyetin sipariş miktarına göre değişimi"></svg>
-          <div class="legend">
-            <span><span class="sw" style="background:var(--mint)"></span>Satın alma K(Q)</span>
-            <span><span class="sw" style="background:var(--coral)"></span>Üretim K(Q)</span>
+        <div id="chartsArea">
+          <div class="charts">
+            <div class="chart-wrap">
+              <h3>Üretim maliyet eğrisi K<sub>ü</sub>(Q)</h3>
+              <svg id="chartU" viewBox="0 0 640 260" role="img" aria-label="Üretim maliyet eğrisi"></svg>
+            </div>
+            <div class="chart-wrap">
+              <h3>Satın alma maliyet eğrisi K<sub>s</sub>(Q)</h3>
+              <svg id="chartS" viewBox="0 0 640 260" role="img" aria-label="Satın alma maliyet eğrisi"></svg>
+            </div>
+          </div>
+          <p class="sr-only" id="chartSummary"></p>
+          <p class="note">İki grafik aynı Q ve K ölçeğini kullanır. Noktalı işaret her yöntemin optimum miktarını (Q*) gösterir.</p>
+          <div class="bb-row">
+            <button class="btn navy" id="bbBtn" type="button" aria-expanded="false" aria-controls="bbBox">Başabaş noktasını gör</button>
+          </div>
+          <div class="chart-wrap" id="bbBox" hidden>
+            <h3>Başabaş noktası</h3>
+            <svg id="chartBB" viewBox="0 0 640 260" role="img" aria-label="Satın alma ve üretim maliyet eğrilerinin kesişimi"></svg>
+            <p class="sum" id="bbText"></p>
           </div>
         </div>
         <p class="note">Satın alma: K(Q) = AD/Q + (Q/2)·i·c<sub>s</sub> + D·c<sub>s</sub>. Üretim: K(Q) = AD/Q + (Q/2)(1 − D/P)·i·c<sub>ü</sub> + D·c<sub>ü</sub>. Q* ve K* kapalı formüllerle hesaplanır.</p>
       </section>
     </div>
 
-    <div class="page" data-page="kirilim">
-      <section class="card" aria-label="Kırılım noktası">
-        <h2>Kırılım noktası</h2>
+    <div class="page" data-page="basabas">
+      <section class="card" aria-label="Başabaş noktası">
+        <h2>Başabaş noktası</h2>
         <p class="sum" id="breakeven"></p>
       </section>
     </div>
 
     <div class="page" data-page="rapor">
       <section class="card" aria-label="Rapor metni">
+        <div class="res-head"><h2>Rapor</h2><button class="btn navy" id="reportBtn" type="button">Yazdırılabilir raporu aç</button></div>
         <div class="report">
           <div class="report-head">
             <h3>Rapor metni</h3>
@@ -588,7 +608,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field"><label for="sParca">Parça</label><select id="sParca"></select></div>
         <button class="btn navy" type="submit">Tedarikçiyi ekle</button>
       </form>
-      <p class="note">Tablodaki değerler örnektir; kendi teklif bilgilerinizle değiştirin. Kalite puanı sizin değerlendirmenizdir. "Seç" dediğinizde girdi alanlarındaki satın alma birim fiyatı ve sipariş maliyeti o tedarikçiye göre değişir. Taşıma oranı şirket genelindedir ve değişmez. Tablo bu tarayıcıda saklanır.</p>
+      <p class="note">Değerler veritabanında kayıtlıdır ve tüm kullanıcılar için aynıdır. Kalite puanı 1–5 arası değerlendirme notudur. "Seç" düğmesi tedarikçinin birim fiyatını ve sipariş maliyetini girdilere aktarır. Taşıma oranı şirket genelindedir.</p>
     </section>
     </div>
 
@@ -621,7 +641,6 @@ const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
 const fmt2 = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
 const money = v => fmt.format(Math.round(v)) + " $";
-const HOCA = { D: 2500, P: 10000, As: 5, Au: 50, cs: 25, cu: 22, i: 10 };
 
 /* ---------- Supabase bağlantısı ----------
    Publishable (herkese açık) anahtar tarayıcıda kullanılır. Güvenlik RLS kurallarıyla sağlanır.
@@ -649,7 +668,7 @@ function showApp() {
 
 /* Sayfa yönlendirmesi: adres çubuğundaki #sayfa değerine göre bir sayfa gösterilir.
    Geri ve ileri tuşları tarayıcı geçmişiyle çalışır. */
-const PAGES = ["girdiler", "karar", "kirilim", "duyarlilik", "tedarikci", "rapor", "yonetim"];
+const PAGES = ["girdiler", "karar", "basabas", "duyarlilik", "tedarikci", "rapor", "yonetim"];
 let myRole = null;
 function route() {
   const hash = location.hash.slice(1);
@@ -671,6 +690,8 @@ async function loadRole() {
   const { data: { user } } = await sb.auth.getUser();
   const { data, error } = await sb.from("profiles").select("rol").eq("id", user.id).single();
   myRole = error || !data ? null : data.rol;
+  const rolAd = myRole === "yonetici" ? "Yönetici" : myRole === "satin_alimci" ? "Satın alımcı" : "Rol tanımsız";
+  $("whoami").textContent = (user.email || "") + " · " + rolAd;
   document.querySelectorAll("[data-role]").forEach(el => { el.hidden = myRole !== el.dataset.role; });
 }
 
@@ -878,7 +899,7 @@ async function loadGecmis() {
   const names = {};
   if (ids.length) {
     const { data: profs } = await sb.from("profiles").select("id,ad_soyad").in("id", ids);
-    for (const p of profs || []) names[p.id] = p.ad_soyad || p.id;
+    for (const p of profs || []) names[p.id] = p.ad_soyad && !p.ad_soyad.includes("@") ? p.ad_soyad : "Adsız kullanıcı";
   }
   const rows = data.map(r => {
     const yeni = r.yeni_deger || {};
@@ -892,7 +913,6 @@ async function loadGecmis() {
     `<tbody>${rows || '<tr><td colspan="5">Kayıt yok.</td></tr>'}</tbody>`;
 }
 
-function load(values) { for (const k in values) $(k).value = values[k]; }
 
 let rateMode = "i";
 
@@ -976,7 +996,11 @@ function breakEven(v) {
       roots = [(-b + sq) / (2 * a), (-b - sq) / (2 * a)];
     }
   }
-  return roots.filter(q => q > 0 && Number.isFinite(q)).sort((x, y) => x - y);
+  /* Yalnızca gerçekten kesişen kökler: iki eğrinin değeri bu noktada eşit olmalı. */
+  return roots
+    .filter(q => q > 0 && Number.isFinite(q))
+    .filter(q => Math.abs(kS(v, q) - kU(v, q)) <= 1e-6 * Math.max(1, kS(v, q)))
+    .sort((x, y) => x - y);
 }
 
 /* Positive when satın alma is the more expensive option at lot size Q. */
@@ -990,15 +1014,15 @@ function costGap(v, Q) {
 function breakEvenText(v) {
   const roots = breakEven(v);
   if (roots.length === 0) {
-    return "Kırılım noktası yok: bu girdilerde iki maliyet eğrisi kesişmiyor, karar bütün Q değerlerinde aynı.";
+    return "Bu girdilerde başabaş noktası yok: iki maliyet eğrisi kesişmiyor, karar bütün Q değerlerinde aynı.";
   }
   if (roots.length === 1) {
     const q = roots[0];
     const left = costGap(v, q * 0.5) < 0 ? "satın alma" : "üretim";
     const right = costGap(v, q * 2) < 0 ? "satın alma" : "üretim";
-    return `Kırılım noktası Q ≈ ${fmt2.format(q)} adet. Q bu değerin altındayken ${left} daha ucuz, üzerindeyken ${right} daha ucuz.`;
+    return `Başabaş noktası Q ≈ ${fmt2.format(q)} adet. Q bu değerin altındayken ${left} daha ucuz, üzerindeyken ${right} daha ucuz.`;
   }
-  return `Birden fazla kırılım noktası var: ${roots.map(q => fmt2.format(q)).join(" ve ")} adet.`;
+  return `Birden fazla başabaş noktası var: ${roots.map(q => fmt2.format(q)).join(" ve ")} adet.`;
 }
 
 /* Ready-to-paste paragraph built from the current results. */
@@ -1091,39 +1115,78 @@ function renderReport(v, r) {
     </div>`;
 }
 
-function chart(r, v) {
-  const svg = $("chart");
-  const W = 640, H = 260, L = 64, R = 16, T = 14, B = 34;
-  const xMax = 2.2 * Math.max(r.S.Q, r.U.Q);
-  const K = (q, s, A) => (v.D / q) * A + (q / 2) * s.f * s.h + s.buy;
-  const xs = Array.from({ length: 160 }, (_, j) => (j + 1) / 160 * xMax);
-  const ys = { S: xs.map(q => K(q, r.S, v.As)), U: xs.map(q => K(q, r.U, v.Au)) };
-  const minY = Math.min(r.S.K, r.U.K);
-  const yLo = minY * 0.995;
-  const yHi = minY * 1.06;
-  const px = q => L + q / xMax * (W - L - R);
-  const py = y => T + (1 - (y - yLo) / (yHi - yLo)) * (H - T - B);
+/* Grafikler: iki maliyet eğrisi aynı Q ve K ölçeğini kullanır. Q 1'den başlar (sıfıra bölme olmaz). */
+const CHART = { W: 640, H: 260, L: 64, R: 16, T: 14, B: 34 };
+
+function chartScale(r) {
+  const xMax = 3 * Math.max(r.S.Q, r.U.Q);
+  const kMin = Math.min(r.S.K, r.U.K);
+  const kMax = Math.max(r.S.K, r.U.K);
+  return { xMax, yLo: kMin * 0.97, yHi: kMax * 1.5 };
+}
+
+function kS(v, q) { return v.As * v.D / q + q * v.hS / 2 + v.D * v.cs; }
+function kU(v, q) { const f = 1 - v.D / v.P; return v.Au * v.D / q + q * f * v.hU / 2 + v.D * v.cu; }
+
+/* Tek bir eğri çizimi. opts: svgId, K(q), color, label, Q* (isteğe bağlı), K* (isteğe bağlı), marks (isteğe bağlı başabaş işaretleri). */
+function drawCurveSvg(opts, sc) {
+  const { W, H, L, R, T, B } = CHART;
+  const svg = $(opts.svgId);
+  const xs = Array.from({ length: 400 }, (_, j) => 1 + j * (sc.xMax - 1) / 399);
+  const px = q => L + (q - 1) / (sc.xMax - 1) * (W - L - R);
+  const py = y => T + (1 - (y - sc.yLo) / (sc.yHi - sc.yLo)) * (H - T - B);
   const clampY = y => Math.min(Math.max(py(y), T), H - B);
-  const path = arr => arr.map((y, j) => `${j ? "L" : "M"}${px(xs[j]).toFixed(1)},${clampY(y).toFixed(1)}`).join(" ");
-  const ticks = [yLo, (yLo + yHi) / 2, yHi].map(y =>
+  const path = xs.map((q, j) => `${j ? "L" : "M"}${px(q).toFixed(1)},${clampY(opts.K(q)).toFixed(1)}`).join(" ");
+  const ticks = [sc.yLo, (sc.yLo + sc.yHi) / 2, sc.yHi].map(y =>
     `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" stroke="var(--line)"/>` +
-    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)}</text>`).join("");
-  const mark = (q, col, lab) =>
-    `<line x1="${px(q)}" x2="${px(q)}" y1="${T}" y2="${H - B}" stroke="${col}" stroke-dasharray="3 4" opacity=".7"/>` +
-    `<text x="${px(q)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="${col}" font-family="var(--font-num)">${lab} ${fmt.format(q)}</text>`;
-  const be = breakEven(v)
-    .filter(q => q < xMax)
-    .map(q => {
-      const y = v.D * v.cs + q * v.hS / 2 + v.As * v.D / q;
-      return `<circle cx="${px(q).toFixed(1)}" cy="${clampY(y).toFixed(1)}" r="5" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>`;
-    }).join("");
-  svg.innerHTML =
-    ticks + be +
-    `<path d="${path(ys.S)}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>` +
-    `<path d="${path(ys.U)}" fill="none" stroke="var(--coral)" stroke-width="2.5"/>` +
-    mark(r.S.Q, "var(--mint)", "Q*s") +
-    mark(r.U.Q, "var(--coral)", "Q*ü") +
-    `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">Sipariş/üretim miktarı Q (adet)</text>`;
+    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)} $</text>`).join("");
+  const xTicks = [1, sc.xMax / 2, sc.xMax].map(q =>
+    `<text x="${px(q)}" y="${H - B + 16}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(q)}</text>`).join("");
+  let star = "";
+  if (opts.Q !== undefined) {
+    star = `<line x1="${px(opts.Q)}" x2="${px(opts.Q)}" y1="${T}" y2="${H - B}" stroke="${opts.color}" stroke-dasharray="3 4" opacity=".7"/>` +
+      `<circle cx="${px(opts.Q).toFixed(1)}" cy="${clampY(opts.Kstar).toFixed(1)}" r="5" fill="${opts.color}" stroke="var(--surface)" stroke-width="2"/>` +
+      `<text x="${px(opts.Q)}" y="${T + 12}" text-anchor="middle" font-size="13" fill="${opts.color}" font-family="var(--font-num)">Q* ${fmt.format(opts.Q)}</text>`;
+  }
+  svg.innerHTML = ticks + xTicks + `<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="2.5"/>` + star +
+    `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">Sipariş/üretim miktarı Q (adet) · ${opts.label}</text>`;
+}
+
+/* Başabaş grafiği: iki eğri tek eksende, kesişim işaretli. */
+function drawBreakevenSvg(v, sc) {
+  const { W, H, L, R, T, B } = CHART;
+  const svg = $("chartBB");
+  const roots = breakEven(v).filter(q => q <= sc.xMax);
+  const xs = Array.from({ length: 400 }, (_, j) => 1 + j * (sc.xMax - 1) / 399);
+  const px = q => L + (q - 1) / (sc.xMax - 1) * (W - L - R);
+  const py = y => T + (1 - (y - sc.yLo) / (sc.yHi - sc.yLo)) * (H - T - B);
+  const clampY = y => Math.min(Math.max(py(y), T), H - B);
+  const path = (K) => xs.map((q, j) => `${j ? "L" : "M"}${px(q).toFixed(1)},${clampY(K(q)).toFixed(1)}`).join(" ");
+  const ticks = [sc.yLo, (sc.yLo + sc.yHi) / 2, sc.yHi].map(y =>
+    `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" stroke="var(--line)"/>` +
+    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)} $</text>`).join("");
+  let marks = "";
+  for (const q of roots) {
+    const k = kS(v, q);
+    marks += `<line x1="${px(q)}" x2="${px(q)}" y1="${T}" y2="${H - B}" stroke="var(--fg)" stroke-dasharray="4 4" opacity=".6"/>` +
+      `<circle cx="${px(q).toFixed(1)}" cy="${clampY(k).toFixed(1)}" r="6" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>` +
+      `<text x="${px(q) + 8}" y="${T + 14}" text-anchor="start" font-size="13" fill="var(--fg)" font-family="var(--font-num)">Başabaş ≈ ${fmt2.format(q)} adet</text>`;
+  }
+  svg.innerHTML = ticks +
+    `<path d="${path(q => kS(v, q))}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>` +
+    `<path d="${path(q => kU(v, q))}" fill="none" stroke="var(--coral)" stroke-width="2.5"/>` +
+    marks +
+    `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">Sipariş/üretim miktarı Q (adet) · mavi: satın alma, turuncu: üretim</text>`;
+}
+
+/* Tüm grafikler ve başabaş metni. Gizli başabaş grafiği de her girdi değişiminde güncellenir. */
+function drawCharts(r, v) {
+  const sc = chartScale(r);
+  drawCurveSvg({ svgId: "chartU", K: q => kU(v, q), color: "var(--coral)", label: "üretim K_ü(Q)", Q: r.U.Q, Kstar: r.U.K }, sc);
+  drawCurveSvg({ svgId: "chartS", K: q => kS(v, q), color: "var(--mint)", label: "satın alma K_s(Q)", Q: r.S.Q, Kstar: r.S.K }, sc);
+  drawBreakevenSvg(v, sc);
+  $("bbText").textContent = breakEvenText(v);
+  $("chartSummary").textContent = `Üretim: Q* = ${fmt2.format(r.U.Q)} adet, K* = ${fmt.format(Math.round(r.U.K))} $. Satın alma: Q* = ${fmt2.format(r.S.Q)} adet, K* = ${fmt.format(Math.round(r.S.K))} $.`;
 }
 
 function renderSteps(v, r) {
@@ -1158,7 +1221,7 @@ function renderSteps(v, r) {
         ${step(2, "Üretim ve tükenme dönemleri (Q* için)", `<p>t1 = Q/P, &nbsp;I_enb = Q(1 − D/P), &nbsp;t2 = I_enb/D, &nbsp;T = Q/D</p>${eq(`t1 = ${n(r.U.Q)}/${m(v.P)} = ${n(t1)} yıl ≈ ${days(t1)} gün`)}${eq(`I_enb = ${n(r.U.Q)} · ${n(f)} = ${n(Ienb)} adet`)}${eq(`t2 = ${n(Ienb)}/${m(v.D)} = ${n(t2)} yıl ≈ ${days(t2)} gün`)}${eq(`T = ${n(r.U.Q)}/${m(v.D)} = ${n(T)} yıl = t1 + t2`)}`)}
         ${step(3, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)(1 − D/P)·h + D·c<sub>ü</sub></p>${eq(`K(Q) = ${m(v.Au * v.D)}/Q + ${n(f * r.U.h / 2)}·Q + ${m(v.D * v.cu)}`)}`)}
         ${step(4, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2A<sub>ü</sub>D / [(1 − D/P)·h])</p>${eq(`Q* = √(${m(2 * v.Au * v.D)} / ${n(f * r.U.h)}) = ${n(r.U.Q)} adet`)}`)}
-        ${step(5, "Toplam maliyet", `<p>K* = AD/Q* + Ī·h + D·c<sub>ü</sub>, &nbsp;Ī = I_enb/2</p>${eq(`K* = ${m(r.U.order)} + ${m(r.U.stock)} + ${m(r.U.buy)} = ${m(r.U.K)} $`)}`)}
+        ${step(5, "Toplam maliyet", `<p>K* = AD/Q* + I<sub>ort</sub>·h + D·c<sub>ü</sub>, &nbsp;I<sub>ort</sub> = I<sub>enb</sub>/2</p>${eq(`K* = ${m(r.U.order)} + ${m(r.U.stock)} + ${m(r.U.buy)} = ${m(r.U.K)} $`)}`)}
       </ol>
     </div>
     <div class="decision ${produce ? "produce" : ""}">
@@ -1218,13 +1281,7 @@ function renderSens(v0) {
 }
 
 /* ---------- Tedarikçiler (örnek veri; kullanıcı düzenleyebilir) ---------- */
-const DEFAULT_SUPPLIERS = [
-  { name: "Tedarikçi A", c: 24, A: 6, tau: 10, q: 4 },
-  { name: "Tedarikçi B", c: 23, A: 8, tau: 21, q: 3 },
-  { name: "Tedarikçi C", c: 25, A: 4, tau: 7, q: 5 },
-  { name: "Tedarikçi D", c: 22, A: 10, tau: 5, q: 2 },
-  { name: "Tedarikçi E", c: 24.5, A: 5, tau: 14, q: 4 },
-];
+
 /* Tedarikçiler Supabase'deki tedarikciler tablosundan yüklenir. Uygulama içindeki alan adları ile
    veritabanı sütunları arasında çeviri yapılır. */
 let suppliers = [];
@@ -1255,12 +1312,6 @@ function toUSD(amount, pb) {
 async function loadSuppliers() {
   let { data, error } = await sb.from("tedarikciler").select("*").order("ad");
   if (error) { showMsg("Tedarikçiler yüklenemedi: " + error.message); return; }
-  if (!data.length) {
-    const ins = await sb.from("tedarikciler").insert(DEFAULT_SUPPLIERS.map(toRow));
-    if (ins.error) { showMsg("Varsayılan tedarikçiler eklenemedi: " + ins.error.message); return; }
-    ({ data, error } = await sb.from("tedarikciler").select("*").order("ad"));
-    if (error) { showMsg("Tedarikçiler yüklenemedi: " + error.message); return; }
-  }
   suppliers = data.map(fromRow);
   selectedSup = -1;
   buildSupTable();
@@ -1371,6 +1422,7 @@ function updateSupCells(base) {
 
 function render() {
   const v = read();
+  $("startHint").hidden = Number.isFinite(v.D) && v.D > 0;
   renderSens(v);
   updateSupCells(v);
   if (adviceOpen) {
@@ -1379,6 +1431,7 @@ function render() {
   const err = validate(v);
   $("err").hidden = !err;
   $("err").textContent = err;
+  $("chartsArea").hidden = !!err;
   if (err) {
     $("verdict").textContent = "—";
     $("why").textContent = "";
@@ -1411,13 +1464,19 @@ function render() {
   $("tagU").textContent = produce ? "önerilen" : "";
   $("optS").classList.toggle("win", !produce);
   $("optU").classList.toggle("win", produce);
-  chart(r, v);
+  drawCharts(r, v);
   $("breakeven").textContent = breakEvenText(v);
   $("reportText").textContent = reportText(v, r);
   if (!$("steps").hidden) renderSteps(v, r);
 }
 
 for (const id of ["D", "P", "As", "Au", "cs", "cu", "i", "h"]) $(id).addEventListener("input", render);
+$("bbBtn").addEventListener("click", () => {
+  const open = $("bbBox").hidden;
+  $("bbBox").hidden = !open;
+  $("bbBtn").textContent = open ? "Başabaş noktasını gizle" : "Başabaş noktasını gör";
+  $("bbBtn").setAttribute("aria-expanded", String(open));
+});
 function setRateMode(mode) {
   rateMode = mode;
   document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
@@ -1426,7 +1485,6 @@ function setRateMode(mode) {
   render();
 }
 document.querySelectorAll(".seg-btn").forEach(b => b.addEventListener("click", () => setRateMode(b.dataset.mode)));
-$("reset").addEventListener("click", () => { load(HOCA); render(); });
 $("sVar").innerHTML = SENS_VARS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
 $("sVar").addEventListener("change", () => renderSens(read()));
 $("reportBtn").addEventListener("click", () => {
@@ -1507,7 +1565,6 @@ $("logout").addEventListener("click", async () => {
 });
 
 buildSupTable();
-load(HOCA);
 
 /* Oturum durumu: sayfa açılışında ve giriş/çıkışta çalışır. */
 sb.auth.onAuthStateChange(async (event, session) => {
