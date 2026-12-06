@@ -217,6 +217,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .dlg h2 { margin: 0 0 14px; font-size: 18px; }
 .dlg-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; grid-column: 1 / -1; }
 .dlg .parca-form .field select { width: 100%; }
+.birim-sec { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.birim-sec select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); font-size: 14px; }
 @media (min-width: 700px) {
   .parca-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sup-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -410,7 +412,10 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
     <div class="page" data-page="girdiler">
       <section class="card" aria-label="Parça seçimi">
-        <h2>Parça</h2>
+        <div class="res-head">
+          <h2>Parça</h2>
+          <button class="btn navy" id="parcaAcBtn" type="button">Parça kaydı</button>
+        </div>
         <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
         <p class="hint" id="parcaBilgi"></p>
       </section>
@@ -439,7 +444,14 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       <section class="card" aria-label="Girdiler">
         <div class="res-head">
           <h2>Girdiler</h2>
-          <button class="btn navy" id="parcaAcBtn" type="button">Parça kaydı</button>
+          <div class="birim-sec">
+            <label for="birimSec">Birim</label>
+            <select id="birimSec">
+              <option>adet</option><option>takım</option><option>set</option><option>paket</option><option>rulo</option>
+              <option>kg</option><option>g</option><option>ton</option>
+              <option>m</option><option>m²</option><option>m³</option><option>litre</option>
+            </select>
+          </div>
         </div>
         <div class="field"><label for="D">Yıllık talep, D <span class="unit" id="unitD">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field"><label for="P">Üretim hızı, P <span class="unit">adet/yıl · P &gt; D</span></label><input id="P" type="number" inputmode="decimal" min="0" step="any"></div>
@@ -700,17 +712,23 @@ async function loadParcalar() {
 }
 
 /* Seçilen parçanın birimi, girdi etiketlerine yansır (örn. "kg/yıl", "$/kg"). */
-function setUnits(p) {
-  const b = p ? p.birim : "adet";
+function setUnits(b) {
   $("unitD").textContent = b + "/yıl";
   $("unitCs").textContent = "$/" + b;
   $("unitCu").textContent = "$/" + b;
   $("unitH").textContent = "$/" + b + "-yıl";
 }
 
+/* Girdiler'deki birim seçimini ayarlar. Yalnızca ekranı günceller; parçanın kaydını değiştirmez. */
+function setBirim(b) {
+  if ([...$("birimSec").options].some(o => o.value === b)) $("birimSec").value = b;
+  setUnits($("birimSec").value);
+}
+$("birimSec").addEventListener("change", () => setUnits($("birimSec").value));
+
 function renderParcaBilgi() {
   const p = parcalar.find(x => x.id === $("parcaSec").value);
-  setUnits(p);
+  setBirim(p ? p.birim : "adet");
   $("parcaBilgi").textContent = p
     ? `${p.urun || "Ürün belirtilmemiş"} · birim: ${p.birim} · yıllık talep D = ${fmt.format(p.yillik_talep_d)} · emniyet stoğu = ${fmt.format(p.emniyet_stogu)} ${p.birim}`
     : "";
