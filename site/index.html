@@ -212,6 +212,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .parca-form, .sup-form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: end; }
 .parca-form .field, .sup-form .field { margin: 0; min-width: 0; }
 .parca-form .btn, .sup-form .btn { justify-self: start; }
+.dlg { border: 2px solid #1d3a8f; border-radius: 16px; padding: 22px; width: min(640px, calc(100% - 32px)); background: var(--surface); color: var(--fg); }
+.dlg::backdrop { background: rgba(10, 15, 30, .5); }
+.dlg h2 { margin: 0 0 14px; font-size: 18px; }
+.dlg-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; grid-column: 1 / -1; }
+.dlg .parca-form .field select { width: 100%; }
 @media (min-width: 700px) {
   .parca-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sup-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -405,41 +410,53 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
     <div class="page" data-page="girdiler">
       <section class="card" aria-label="Parça seçimi">
-        <h2>Parça</h2>
+        <div class="res-head">
+          <h2>Parça</h2>
+          <button class="btn navy" id="parcaAcBtn" type="button">Parça kaydı</button>
+        </div>
         <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
         <p class="hint" id="parcaBilgi"></p>
       </section>
-      <section class="card" aria-label="Parça kaydı">
-        <h2>Parça kaydı</h2>
+      <dialog id="parcaDialog" class="dlg" aria-labelledby="parcaDlgBaslik">
+        <h2 id="parcaDlgBaslik">Parça kaydı</h2>
         <form id="parcaForm" class="parca-form">
           <div class="field"><label for="pKod">Parça kodu</label><input id="pKod" type="text" required></div>
           <div class="field"><label for="pAd">Parça adı</label><input id="pAd" type="text" required></div>
-          <div class="field"><label for="pBirim">Birim</label><input id="pBirim" type="text" value="adet" required></div>
+          <div class="field"><label for="pBirim">Birim</label>
+            <select id="pBirim">
+              <option>adet</option><option>takım</option><option>set</option><option>paket</option><option>rulo</option>
+              <option>kg</option><option>g</option><option>ton</option>
+              <option>m</option><option>m²</option><option>m³</option><option>litre</option>
+            </select>
+          </div>
           <div class="field"><label for="pUrun">Ürün</label><input id="pUrun" type="text"></div>
-          <div class="field"><label for="pD">Yıllık talep, D <span class="unit">birim/yıl</span></label><input id="pD" type="number" inputmode="decimal" min="0" step="any" required></div>
+          <div class="field"><label for="pD">Yıllık talep, D</label><input id="pD" type="number" inputmode="decimal" min="0" step="any" required></div>
           <div class="field"><label for="pES">Emniyet stoğu</label><input id="pES" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
-          <button class="btn navy" type="submit">Parçayı kaydet</button>
+          <div class="dlg-actions">
+            <button class="btn" id="parcaIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Parçayı kaydet</button>
+          </div>
         </form>
         <p class="hint">Aynı parça kodu varsa kayıt güncellenir.</p>
-      </section>
+      </dialog>
       <section class="card" aria-label="Girdiler">
         <h2>Girdiler</h2>
-        <div class="field"><label for="D">Yıllık talep, D <span class="unit">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="field"><label for="D">Yıllık talep, D <span class="unit" id="unitD">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field"><label for="P">Üretim hızı, P <span class="unit">adet/yıl · P &gt; D</span></label><input id="P" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="pair">
           <div class="field"><label for="As">Sipariş, A<sub>s</sub> <span class="unit">$/parti</span></label><input id="As" type="number" inputmode="decimal" min="0" step="any"></div>
           <div class="field"><label for="Au">Hazırlık, A<sub>ü</sub> <span class="unit">$/parti</span></label><input id="Au" type="number" inputmode="decimal" min="0" step="any"></div>
         </div>
         <div class="pair">
-          <div class="field"><label for="cs">Satın alma, c<sub>s</sub> <span class="unit">$/adet</span></label><input id="cs" type="number" inputmode="decimal" min="0" step="any"></div>
-          <div class="field"><label for="cu">Üretim, c<sub>ü</sub> <span class="unit">$/adet</span></label><input id="cu" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="cs">Satın alma, c<sub>s</sub> <span class="unit" id="unitCs">$/adet</span></label><input id="cs" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="cu">Üretim, c<sub>ü</sub> <span class="unit" id="unitCu">$/adet</span></label><input id="cu" type="number" inputmode="decimal" min="0" step="any"></div>
         </div>
         <div class="seg" role="group" aria-label="Taşıma maliyeti girişi">
           <button class="seg-btn on" type="button" data-mode="i">Oran i (%)</button>
           <button class="seg-btn" type="button" data-mode="h">Birim h ($)</button>
         </div>
         <div class="field" id="fieldI"><label for="i">Taşıma oranı, i <span class="unit">% / yıl</span></label><input id="i" type="number" inputmode="decimal" min="0" step="any"></div>
-        <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div class="field" id="fieldH" hidden><label for="h">Stok maliyeti, h <span class="unit" id="unitH">$/adet-yıl</span></label><input id="h" type="number" inputmode="decimal" min="0" step="any"></div>
         <p class="hint">h = i · c olarak hesaplanır.</p>
         <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
       </section>
@@ -682,8 +699,18 @@ async function loadParcalar() {
   renderParcaBilgi();
 }
 
+/* Seçilen parçanın birimi, girdi etiketlerine yansır (örn. "kg/yıl", "$/kg"). */
+function setUnits(p) {
+  const b = p ? p.birim : "adet";
+  $("unitD").textContent = b + "/yıl";
+  $("unitCs").textContent = "$/" + b;
+  $("unitCu").textContent = "$/" + b;
+  $("unitH").textContent = "$/" + b + "-yıl";
+}
+
 function renderParcaBilgi() {
   const p = parcalar.find(x => x.id === $("parcaSec").value);
+  setUnits(p);
   $("parcaBilgi").textContent = p
     ? `${p.urun || "Ürün belirtilmemiş"} · birim: ${p.birim} · yıllık talep D = ${fmt.format(p.yillik_talep_d)} · emniyet stoğu = ${fmt.format(p.emniyet_stogu)} ${p.birim}`
     : "";
@@ -708,11 +735,30 @@ $("parcaForm").addEventListener("submit", async e => {
   const { error } = await sb.from("parcalar").upsert(row, { onConflict: "parca_kodu" });
   if (error) { showMsg("Parça kaydedilemedi: " + error.message); return; }
   showMsg("");
-  e.target.reset();
-  $("pBirim").value = "adet";
-  $("pES").value = "0";
+  $("parcaDialog").close();
   await loadParcalar();
+  /* Kaydedilen parçayı otomatik seç. */
+  const saved = parcalar.find(p => p.parca_kodu === row.parca_kodu);
+  if (saved) {
+    $("parcaSec").value = saved.id;
+    $("D").value = saved.yillik_talep_d;
+    renderParcaBilgi();
+    render();
+  }
 });
+
+/* Pencere açılınca seçili parça varsa formu o parçanın bilgileriyle doldurur (düzenleme). */
+$("parcaAcBtn").addEventListener("click", () => {
+  const p = parcalar.find(x => x.id === $("parcaSec").value);
+  $("pKod").value = p ? p.parca_kodu : "";
+  $("pAd").value = p ? p.parca_adi : "";
+  $("pBirim").value = p ? p.birim : "adet";
+  $("pUrun").value = p ? (p.urun || "") : "";
+  $("pD").value = p ? p.yillik_talep_d : "";
+  $("pES").value = p ? p.emniyet_stogu : "0";
+  $("parcaDialog").showModal();
+});
+$("parcaIptal").addEventListener("click", () => $("parcaDialog").close());
 
 /* Üretim parametreleri: satın alımcı için salt okunur. Yönetici değerleri değiştirebilir
    ancak bu sürümde kaydetme henüz bağlı değildir. */
