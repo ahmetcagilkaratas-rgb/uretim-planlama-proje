@@ -1123,8 +1123,12 @@ sb.auth.onAuthStateChange(async (event, session) => {
   }
   if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
     showApp();
-    await loadSuppliers();
-    subscribeSuppliers();
+    /* Veri çağrısı callback'in dışında başlatılır: supabase-js oturum kilidini tutarken
+       callback içinde await edilirse istek kilitlenir ve tablo boş kalır. */
+    setTimeout(async () => {
+      await loadSuppliers();
+      subscribeSuppliers();
+    }, 0);
   }
 });
 </script>
