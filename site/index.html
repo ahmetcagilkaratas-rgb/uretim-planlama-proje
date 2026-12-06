@@ -217,6 +217,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--mint); outl
 .dlg h2 { margin: 0 0 14px; font-size: 18px; }
 .dlg-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; grid-column: 1 / -1; }
 .dlg .parca-form .field select { width: 100%; }
+.parca-gorsel { margin: 12px 0 0; }
+.parca-gorsel img { display: block; max-width: 100%; height: auto; max-height: 280px; border-radius: 12px; border: 1.5px solid #1d3a8f; }
+.parca-gorsel figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .sup-table select { padding: 5px 7px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); font-size: 13px; }
 .birim-sec { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .birim-sec select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--fg); font-size: 14px; }
@@ -424,6 +427,11 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         </div>
         <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
         <p class="hint" id="parcaBilgi"></p>
+        <button class="btn" id="gorselBtn" type="button" hidden>Görseli gör</button>
+        <figure class="parca-gorsel" id="parcaGorsel" hidden>
+          <img id="parcaGorselImg" alt="" hidden>
+          <figcaption id="parcaGorselCap"></figcaption>
+        </figure>
       </section>
       <dialog id="adDialog" class="dlg" aria-labelledby="adDlgBaslik">
         <h2 id="adDlgBaslik">Adınız</h2>
@@ -770,8 +778,13 @@ function setBirim(b) {
 }
 $("birimSec").addEventListener("change", () => setUnits($("birimSec").value));
 
+let gorseller = {};
+fetch("gorseller/kaynaklar.json").then(r => (r.ok ? r.json() : {})).then(j => { gorseller = j; }).catch(() => {});
+
 function renderParcaBilgi() {
   const p = parcalar.find(x => x.id === $("parcaSec").value);
+  $("gorselBtn").hidden = !p;
+  $("parcaGorsel").hidden = true;
   setBirim(p ? p.birim : "adet");
   $("parcaBilgi").textContent = p
     ? `${p.urun || "Ürün belirtilmemiş"} · birim: ${p.birim} · yıllık talep D = ${fmt.format(p.yillik_talep_d)} · emniyet stoğu = ${fmt.format(p.emniyet_stogu)} ${p.birim}`
@@ -824,6 +837,25 @@ $("parcaAcBtn").addEventListener("click", () => {
   $("parcaDialog").showModal();
 });
 $("parcaIptal").addEventListener("click", () => $("parcaDialog").close());
+
+/* Seçili parçanın temsili görseli ve lisans bilgisi. Görsel yoksa bunu açıkça yazar. */
+$("gorselBtn").addEventListener("click", () => {
+  const p = parcalar.find(x => x.id === $("parcaSec").value);
+  if (!p) return;
+  const g = gorseller[p.parca_kodu];
+  const img = $("parcaGorselImg"), cap = $("parcaGorselCap");
+  if (!g) {
+    img.hidden = true;
+    img.removeAttribute("src");
+    cap.textContent = "Bu parça için görsel henüz eklenmedi.";
+  } else {
+    img.src = "gorseller/" + g.dosya;
+    img.alt = p.parca_adi;
+    img.hidden = false;
+    cap.innerHTML = `${esc(p.parca_adi)} · Görsel: ${esc(g.baslik || "")}, fotoğraf: ${esc(g.yazar)}, lisans: <a href="${esc(g.lisans_url)}" target="_blank" rel="noopener">${esc(g.lisans)}</a>, kaynak: <a href="${esc(g.kaynak)}" target="_blank" rel="noopener">Flickr</a>`;
+  }
+  $("parcaGorsel").hidden = false;
+});
 
 $("adBtn").addEventListener("click", async () => {
   const { data } = await sb.from("profiles").select("ad_soyad").eq("id", myUserId).maybeSingle();
