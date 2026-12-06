@@ -391,6 +391,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       <div class="brand"><span class="mark">ÜP</span> Üretim Planlama</div>
       <div class="actions">
         <span class="who" id="whoami"></span>
+        <button class="btn" id="adBtn" type="button">Adımı düzenle</button>
         <button class="btn" id="logout" type="button">Çıkış</button>
       </div>
     </div>
@@ -400,10 +401,10 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   <aside class="pnav" aria-label="Sayfalar">
     <a href="#girdiler" data-go="girdiler">Girdiler</a>
     <a href="#karar" data-go="karar">Üret mi, satın al mı?</a>
-    <a href="#basabas" data-go="basabas">Başabaş noktası</a>
-    <a href="#duyarlilik" data-go="duyarlilik">Duyarlılık analizi</a>
+    <a href="#basabas" data-go="basabas" data-hide-role="satin_alimci">Başabaş noktası</a>
+    <a href="#duyarlilik" data-go="duyarlilik" data-hide-role="satin_alimci">Duyarlılık analizi</a>
     <a href="#tedarikci" data-go="tedarikci">Tedarikçi karşılaştırma</a>
-    <a href="#rapor" data-go="rapor">Rapor</a>
+    <a href="#rapor" data-go="rapor" data-hide-role="satin_alimci">Rapor</a>
     <a href="#yonetim" data-go="yonetim" data-role="yonetici" hidden>Yönetim</a>
     <a class="btn navy pnav-cta" href="#tedarikci">Tedarikçileri gör</a>
   </aside>
@@ -424,6 +425,16 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
         <p class="hint" id="parcaBilgi"></p>
       </section>
+      <dialog id="adDialog" class="dlg" aria-labelledby="adDlgBaslik">
+        <h2 id="adDlgBaslik">Adınız</h2>
+        <form id="adForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
+          <div class="field"><label for="adAlan">Ad soyad</label><input id="adAlan" type="text" maxlength="80" required></div>
+          <div class="dlg-actions">
+            <button class="btn" id="adIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Kaydet</button>
+          </div>
+        </form>
+      </dialog>
       <dialog id="parcaDialog" class="dlg" aria-labelledby="parcaDlgBaslik">
         <h2 id="parcaDlgBaslik">Parça kaydı</h2>
         <form id="parcaForm" class="parca-form">
@@ -477,6 +488,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <p class="hint">h = i · c olarak hesaplanır.</p>
         <p class="hint" id="startHint">Başlamak için yukarıdan bir parça seçin ya da yıllık talep D ve üretim hızı P değerlerini girin. P, D'den büyük olmalıdır.</p>
         <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
+        <p class="hint" id="paramKapsam"></p>
         <button class="btn navy" id="paramKaydet" type="button" data-role="yonetici">Parametreleri kaydet</button>
       </section>
       <a class="btn navy" href="#karar">Sonucu gör</a>
@@ -545,14 +557,14 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
       </section>
     </div>
 
-    <div class="page" data-page="basabas">
+    <div class="page" data-page="basabas" data-hide-role="satin_alimci">
       <section class="card" aria-label="Başabaş noktası">
         <h2>Başabaş noktası</h2>
         <p class="sum" id="breakeven"></p>
       </section>
     </div>
 
-    <div class="page" data-page="rapor">
+    <div class="page" data-page="rapor" data-hide-role="satin_alimci">
       <section class="card" aria-label="Rapor metni">
         <div class="res-head"><h2>Rapor</h2><button class="btn navy" id="reportBtn" type="button">Yazdırılabilir raporu aç</button></div>
         <div class="report">
@@ -612,7 +624,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
     </section>
     </div>
 
-    <div class="page" data-page="duyarlilik">
+    <div class="page" data-page="duyarlilik" data-hide-role="satin_alimci">
     <section class="card sens" aria-label="Duyarlılık analizi">
       <div class="sens-head">
         <h2>Duyarlılık analizi</h2>
@@ -670,10 +682,14 @@ function showApp() {
    Geri ve ileri tuşları tarayıcı geçmişiyle çalışır. */
 const PAGES = ["girdiler", "karar", "basabas", "duyarlilik", "tedarikci", "rapor", "yonetim"];
 let myRole = null;
+let myUserId = null;
 function route() {
   const hash = location.hash.slice(1);
-  const page = PAGES.includes(hash) ? hash : "girdiler";
-  if (page === "yonetim" && myRole && myRole !== "yonetici") { location.hash = "#girdiler"; return; }
+  const varsayilan = myRole === "satin_alimci" ? "tedarikci" : "girdiler";
+  const page = PAGES.includes(hash) ? hash : varsayilan;
+  if (page === "yonetim" && myRole && myRole !== "yonetici") { location.hash = "#" + varsayilan; return; }
+  const sayfaEl = document.querySelector(`.page[data-page="${page}"]`);
+  if (sayfaEl && myRole && sayfaEl.dataset.hideRole === myRole) { location.hash = "#" + varsayilan; return; }
   document.querySelectorAll(".page").forEach(el => { el.hidden = el.dataset.page !== page; });
   document.querySelectorAll(".pnav a[data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === page));
   window.scrollTo(0, 0);
@@ -688,11 +704,14 @@ window.addEventListener("hashchange", route);
    Arayüz yalnızca bilgilendirme amaçlıdır; asıl yetki RLS kurallarındadır. */
 async function loadRole() {
   const { data: { user } } = await sb.auth.getUser();
-  const { data, error } = await sb.from("profiles").select("rol").eq("id", user.id).single();
+  myUserId = user.id;
+  const { data, error } = await sb.from("profiles").select("rol,ad_soyad").eq("id", user.id).single();
   myRole = error || !data ? null : data.rol;
+  const ad = data && data.ad_soyad && !data.ad_soyad.includes("@") ? data.ad_soyad : (user.email || "");
   const rolAd = myRole === "yonetici" ? "Yönetici" : myRole === "satin_alimci" ? "Satın alımcı" : "Rol tanımsız";
-  $("whoami").textContent = (user.email || "") + " · " + rolAd;
+  $("whoami").textContent = ad + " · " + rolAd;
   document.querySelectorAll("[data-role]").forEach(el => { el.hidden = myRole !== el.dataset.role; });
+  document.querySelectorAll("[data-hide-role]").forEach(el => { el.hidden = myRole === el.dataset.hideRole; });
 }
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -761,8 +780,11 @@ function renderParcaBilgi() {
 
 $("parcaSec").addEventListener("change", () => {
   const p = parcalar.find(x => x.id === $("parcaSec").value);
-  if (p) { $("D").value = p.yillik_talep_d; render(); }
+  if (p) { $("D").value = p.yillik_talep_d; $("sParca").value = p.id; }
   renderParcaBilgi();
+  buildSupTable();
+  loadParametreler();
+  render();
 });
 
 $("parcaForm").addEventListener("submit", async e => {
@@ -803,14 +825,41 @@ $("parcaAcBtn").addEventListener("click", () => {
 });
 $("parcaIptal").addEventListener("click", () => $("parcaDialog").close());
 
+$("adBtn").addEventListener("click", async () => {
+  const { data } = await sb.from("profiles").select("ad_soyad").eq("id", myUserId).maybeSingle();
+  $("adAlan").value = data && data.ad_soyad && !data.ad_soyad.includes("@") ? data.ad_soyad : "";
+  $("adDialog").showModal();
+});
+$("adIptal").addEventListener("click", () => $("adDialog").close());
+$("adForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const ad = $("adAlan").value.trim();
+  if (!ad) return;
+  const { error } = await sb.from("profiles").update({ ad_soyad: ad }).eq("id", myUserId);
+  if (error) { showMsg("Ad kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  $("adDialog").close();
+  await loadRole();
+});
+
 /* Üretim parametreleri: satın alımcı için salt okunur. Yönetici değerleri değiştirebilir
    ancak bu sürümde kaydetme henüz bağlı değildir. */
 async function loadParametreler() {
-  const { data, error } = await sb.from("parametreler").select("*").eq("ad", "varsayilan").maybeSingle();
+  const pid = $("parcaSec").value || null;
+  let data = null, error = null;
+  if (pid) {
+    ({ data, error } = await sb.from("parametreler").select("*").eq("parca_id", pid).maybeSingle());
+  }
+  if (!error && !data) {
+    ({ data, error } = await sb.from("parametreler").select("*").eq("ad", "varsayilan").maybeSingle());
+  }
   if (error) { showMsg("Parametreler yüklenemedi: " + error.message); return; }
   const kilit = myRole === "satin_alimci";
   for (const id of ["P", "cu", "Au", "i", "h"]) $(id).disabled = kilit;
   $("paramNot").hidden = !kilit;
+  $("paramKapsam").textContent = pid
+    ? (data && data.parca_id === pid ? "Bu parça için kayıtlı parametreler." : "Bu parçaya özel parametre yok; genel varsayılan gösteriliyor.")
+    : "Genel varsayılan parametreler (parça seçilmedi).";
   if (data) {
     $("P").value = data.p;
     $("cu").value = data.c_u;
@@ -823,8 +872,10 @@ async function loadParametreler() {
 
 /* Yönetici: üretim parametrelerini "varsayilan" satırına kaydeder. */
 $("paramKaydet").addEventListener("click", async () => {
+  const pid = $("parcaSec").value || null;
   const row = {
-    ad: "varsayilan",
+    ad: pid ? "parca-" + pid : "varsayilan",
+    parca_id: pid,
     p: Number($("P").value),
     c_u: Number($("cu").value),
     a_u: Number($("Au").value),
@@ -835,9 +886,10 @@ $("paramKaydet").addEventListener("click", async () => {
     showMsg("Parametreler geçersiz: P sıfırdan büyük, diğerleri sıfır veya pozitif olmalı.");
     return;
   }
-  const { error } = await sb.from("parametreler").upsert(row, { onConflict: "ad" });
+  const { error } = await sb.from("parametreler").upsert(row, { onConflict: pid ? "parca_id" : "ad" });
   if (error) { showMsg("Parametreler kaydedilemedi: " + error.message); return; }
   showMsg("");
+  $("paramKapsam").textContent = pid ? "Bu parça için kayıtlı parametreler." : "Genel varsayılan parametreler (parça seçilmedi).";
 });
 
 $("supForm").addEventListener("submit", async e => {
@@ -1290,7 +1342,7 @@ let adviceOpen = false;
 let supChannel = null;
 
 const fromRow = r => ({
-  id: r.id, name: r.ad, pb: r.para_birimi || "USD", c: Number(r.birim_fiyat_c), A: Number(r.siparis_maliyeti_a),
+  id: r.id, name: r.ad, parca_id: r.parca_id || null, pb: r.para_birimi || "USD", c: Number(r.birim_fiyat_c), A: Number(r.siparis_maliyeti_a),
   tau: Number(r.teslim_suresi_tau_gun), q: Number(r.kalite_puani)
 });
 const toRow = s => ({
@@ -1345,8 +1397,14 @@ function subscribeSuppliers() {
 }
 
 /* Each supplier is a full Model IV scenario, with the same demand and production inputs as the screen. */
+function visibleIdx() {
+  const pid = $("parcaSec").value;
+  return suppliers.map((s, i) => i).filter(i => !pid || suppliers[i].parca_id == null || suppliers[i].parca_id === pid);
+}
+
 function supplierResults(base) {
-  return suppliers.map((s, idx) => {
+  return visibleIdx().map(idx => {
+    const s = suppliers[idx];
     const cU = toUSD(s.c, s.pb), aU = toUSD(s.A, s.pb);
     if (!isFinite(cU) || !isFinite(aU)) return { idx, s, ok: false, err: "Kur yok" };
     const v = withRates({ ...base, cs: cU, As: aU });
@@ -1378,7 +1436,8 @@ function supplierAdvice(base) {
 
 /* Full table build: runs on load and when a supplier is selected. */
 function buildSupTable() {
-  const rows = suppliers.map((s, idx) => {
+  const rows = visibleIdx().map(idx => {
+    const s = suppliers[idx];
     const inp = (f, val, step) =>
       `<td><input data-idx="${idx}" data-field="${f}" type="number" inputmode="decimal" step="${step}" min="0" value="${val}"></td>`;
     return `<tr data-row="${idx}" class="${idx === selectedSup ? "sel" : ""}">` +
