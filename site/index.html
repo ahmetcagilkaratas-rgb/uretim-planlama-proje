@@ -410,10 +410,7 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
     <div class="page" data-page="girdiler">
       <section class="card" aria-label="Parça seçimi">
-        <div class="res-head">
-          <h2>Parça</h2>
-          <button class="btn navy" id="parcaAcBtn" type="button">Parça kaydı</button>
-        </div>
+        <h2>Parça</h2>
         <div class="field"><label for="parcaSec">Parça seçin <span class="unit">seçilince D otomatik dolar</span></label><select id="parcaSec"></select></div>
         <p class="hint" id="parcaBilgi"></p>
       </section>
@@ -440,7 +437,10 @@ select:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
         <p class="hint">Aynı parça kodu varsa kayıt güncellenir.</p>
       </dialog>
       <section class="card" aria-label="Girdiler">
-        <h2>Girdiler</h2>
+        <div class="res-head">
+          <h2>Girdiler</h2>
+          <button class="btn navy" id="parcaAcBtn" type="button">Parça kaydı</button>
+        </div>
         <div class="field"><label for="D">Yıllık talep, D <span class="unit" id="unitD">adet/yıl</span></label><input id="D" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="field"><label for="P">Üretim hızı, P <span class="unit">adet/yıl · P &gt; D</span></label><input id="P" type="number" inputmode="decimal" min="0" step="any"></div>
         <div class="pair">
