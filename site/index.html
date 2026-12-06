@@ -541,6 +541,10 @@ svg { width: 100%; height: auto; display: block; }
     animation-iteration-count: 1 !important;
   }
 }
+.chart-toggle { width: 100%; margin-top: 14px; }
+.chart-slot { margin-top: 12px; }
+.chart-slot svg { display: block; width: 100%; height: auto; }
+.cycle { margin-top: 12px; font-size: 14px; line-height: 1.6; }
 </style>
 
 <section id="login" aria-label="Giriş">
@@ -695,6 +699,7 @@ svg { width: 100%; height: auto; display: block; }
           <div class="label">Öneri</div>
           <div class="big" id="verdict">—</div>
           <div class="why" id="why"></div>
+          <div class="cycle" id="cycleInfo"></div>
         </div>
         <div class="err" id="err" hidden></div>
 
@@ -708,6 +713,8 @@ svg { width: 100%; height: auto; display: block; }
               <dt>Satın alma, D·c<sub>s</sub></dt><dd id="pS">—</dd>
               <dt><strong>Toplam K*</strong></dt><dd id="kS"><strong>—</strong></dd>
             </dl>
+            <button class="btn chart-toggle" id="btnS" type="button" aria-expanded="false" aria-controls="slotS">Satın alma maliyet eğrisini gör</button>
+            <div class="chart-slot" id="slotS" hidden><svg id="chartS" viewBox="0 0 420 250" role="img" aria-label="Satın alma maliyet eğrisi"></svg></div>
           </div>
           <div class="opt u" id="optU">
             <h3>Üretim <span class="tag u" id="tagU"></span></h3>
@@ -718,31 +725,11 @@ svg { width: 100%; height: auto; display: block; }
               <dt>Üretim, D·c<sub>ü</sub></dt><dd id="pU">—</dd>
               <dt><strong>Toplam K*</strong></dt><dd id="kU"><strong>—</strong></dd>
             </dl>
+            <button class="btn chart-toggle" id="btnU" type="button" aria-expanded="false" aria-controls="slotU">Üretim maliyet eğrisini gör</button>
+            <div class="chart-slot" id="slotU" hidden><svg id="chartU" viewBox="0 0 420 250" role="img" aria-label="Üretim maliyet eğrisi"></svg></div>
           </div>
         </div>
 
-        <div id="chartsArea">
-          <div class="charts">
-            <div class="chart-wrap">
-              <h3>Üretim maliyet eğrisi K<sub>ü</sub>(Q)</h3>
-              <svg id="chartU" viewBox="0 0 640 260" role="img" aria-label="Üretim maliyet eğrisi"></svg>
-            </div>
-            <div class="chart-wrap">
-              <h3>Satın alma maliyet eğrisi K<sub>s</sub>(Q)</h3>
-              <svg id="chartS" viewBox="0 0 640 260" role="img" aria-label="Satın alma maliyet eğrisi"></svg>
-            </div>
-          </div>
-          <p class="sr-only" id="chartSummary"></p>
-          <p class="note">İki grafik aynı Q ve K ölçeğini kullanır. Noktalı işaret her yöntemin optimum miktarını (Q*) gösterir.</p>
-          <div class="bb-row">
-            <button class="btn navy" id="bbBtn" type="button" aria-expanded="false" aria-controls="bbBox">Başabaş noktasını gör</button>
-          </div>
-          <div class="chart-wrap" id="bbBox" hidden>
-            <h3>Başabaş noktası</h3>
-            <svg id="chartBB" viewBox="0 0 640 260" role="img" aria-label="Satın alma ve üretim maliyet eğrilerinin kesişimi"></svg>
-            <p class="sum" id="bbText"></p>
-          </div>
-        </div>
         <p class="note">Satın alma: K(Q) = AD/Q + (Q/2)·i·c<sub>s</sub> + D·c<sub>s</sub>. Üretim: K(Q) = AD/Q + (Q/2)(1 − D/P)·i·c<sub>ü</sub> + D·c<sub>ü</sub>. Q* ve K* kapalı formüllerle hesaplanır.</p>
       </section>
     </div>
@@ -751,6 +738,8 @@ svg { width: 100%; height: auto; display: block; }
       <section class="card" aria-label="Başabaş noktası">
         <h2>Başabaş noktası</h2>
         <p class="sum" id="breakeven"></p>
+        <div class="chart-wrap"><svg id="chartBB" viewBox="0 0 420 250" role="img" aria-label="Satın alma ve üretim maliyet eğrilerinin kesişimi"></svg>
+        <p class="sum" id="bbText"></p></div>
       </section>
     </div>
 
@@ -1382,13 +1371,12 @@ function renderReport(v, r) {
 }
 
 /* Grafikler: iki maliyet eğrisi aynı Q ve K ölçeğini kullanır. Q 1'den başlar (sıfıra bölme olmaz). */
-const CHART = { W: 640, H: 260, L: 64, R: 16, T: 14, B: 34 };
+const CHART = { W: 420, H: 250, L: 78, R: 12, T: 16, B: 36 };
 
 function chartScale(r) {
-  const xMax = 3 * Math.max(r.S.Q, r.U.Q);
+  const qMin = Math.min(r.S.Q, r.U.Q), qMax = Math.max(r.S.Q, r.U.Q);
   const kMin = Math.min(r.S.K, r.U.K);
-  const kMax = Math.max(r.S.K, r.U.K);
-  return { xMax, yLo: kMin * 0.97, yHi: kMax * 1.5 };
+  return { xMin: Math.max(1, 0.3 * qMin), xMax: 2.2 * qMax, yLo: kMin * 0.97, yHi: kMin * 1.2 };
 }
 
 function kS(v, q) { return v.As * v.D / q + q * v.hS / 2 + v.D * v.cs; }
@@ -1398,21 +1386,21 @@ function kU(v, q) { const f = 1 - v.D / v.P; return v.Au * v.D / q + q * f * v.h
 function drawCurveSvg(opts, sc) {
   const { W, H, L, R, T, B } = CHART;
   const svg = $(opts.svgId);
-  const xs = Array.from({ length: 400 }, (_, j) => 1 + j * (sc.xMax - 1) / 399);
-  const px = q => L + (q - 1) / (sc.xMax - 1) * (W - L - R);
+  const xs = Array.from({ length: 400 }, (_, j) => sc.xMin + j * (sc.xMax - sc.xMin) / 399);
+  const px = q => L + (q - sc.xMin) / (sc.xMax - sc.xMin) * (W - L - R);
   const py = y => T + (1 - (y - sc.yLo) / (sc.yHi - sc.yLo)) * (H - T - B);
   const clampY = y => Math.min(Math.max(py(y), T), H - B);
   const path = xs.map((q, j) => `${j ? "L" : "M"}${px(q).toFixed(1)},${clampY(opts.K(q)).toFixed(1)}`).join(" ");
   const ticks = [sc.yLo, (sc.yLo + sc.yHi) / 2, sc.yHi].map(y =>
     `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" stroke="var(--line)"/>` +
-    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)} $</text>`).join("");
-  const xTicks = [1, sc.xMax / 2, sc.xMax].map(q =>
-    `<text x="${px(q)}" y="${H - B + 16}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(q)}</text>`).join("");
+    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(y))} $</text>`).join("");
+  const xTicks = [sc.xMin, (sc.xMin + sc.xMax) / 2, sc.xMax].map(q =>
+    `<text x="${px(q)}" y="${H - B + 16}" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(q)}</text>`).join("");
   let star = "";
   if (opts.Q !== undefined) {
     star = `<line x1="${px(opts.Q)}" x2="${px(opts.Q)}" y1="${T}" y2="${H - B}" stroke="${opts.color}" stroke-dasharray="3 4" opacity=".7"/>` +
       `<circle cx="${px(opts.Q).toFixed(1)}" cy="${clampY(opts.Kstar).toFixed(1)}" r="5" fill="${opts.color}" stroke="var(--surface)" stroke-width="2"/>` +
-      `<text x="${px(opts.Q)}" y="${T + 12}" text-anchor="middle" font-size="13" fill="${opts.color}" font-family="var(--font-num)">Q* ${fmt.format(opts.Q)}</text>`;
+      `<text x="${px(opts.Q)}" y="${T + 12}" text-anchor="middle" font-size="12" fill="${opts.color}" font-family="var(--font-num)">Q* ${fmt.format(opts.Q)}</text>`;
   }
   svg.innerHTML = ticks + xTicks + `<path d="${path}" fill="none" stroke="${opts.color}" stroke-width="2.5"/>` + star +
     `<text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">Sipariş/üretim miktarı Q (adet) · ${opts.label}</text>`;
@@ -1423,20 +1411,20 @@ function drawBreakevenSvg(v, sc) {
   const { W, H, L, R, T, B } = CHART;
   const svg = $("chartBB");
   const roots = breakEven(v).filter(q => q <= sc.xMax);
-  const xs = Array.from({ length: 400 }, (_, j) => 1 + j * (sc.xMax - 1) / 399);
-  const px = q => L + (q - 1) / (sc.xMax - 1) * (W - L - R);
+  const xs = Array.from({ length: 400 }, (_, j) => sc.xMin + j * (sc.xMax - sc.xMin) / 399);
+  const px = q => L + (q - sc.xMin) / (sc.xMax - sc.xMin) * (W - L - R);
   const py = y => T + (1 - (y - sc.yLo) / (sc.yHi - sc.yLo)) * (H - T - B);
   const clampY = y => Math.min(Math.max(py(y), T), H - B);
   const path = (K) => xs.map((q, j) => `${j ? "L" : "M"}${px(q).toFixed(1)},${clampY(K(q)).toFixed(1)}`).join(" ");
   const ticks = [sc.yLo, (sc.yLo + sc.yHi) / 2, sc.yHi].map(y =>
     `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" stroke="var(--line)"/>` +
-    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(y)} $</text>`).join("");
+    `<text x="${L - 8}" y="${py(y) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(y))} $</text>`).join("");
   let marks = "";
   for (const q of roots) {
     const k = kS(v, q);
     marks += `<line x1="${px(q)}" x2="${px(q)}" y1="${T}" y2="${H - B}" stroke="var(--fg)" stroke-dasharray="4 4" opacity=".6"/>` +
       `<circle cx="${px(q).toFixed(1)}" cy="${clampY(k).toFixed(1)}" r="6" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>` +
-      `<text x="${px(q) + 8}" y="${T + 14}" text-anchor="start" font-size="13" fill="var(--fg)" font-family="var(--font-num)">Başabaş ≈ ${fmt2.format(q)} adet</text>`;
+      `<text x="${px(q) + 8}" y="${T + 14}" text-anchor="start" font-size="12" fill="var(--fg)" font-family="var(--font-num)">Başabaş ≈ ${fmt2.format(q)} adet</text>`;
   }
   svg.innerHTML = ticks +
     `<path d="${path(q => kS(v, q))}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>` +
@@ -1452,22 +1440,18 @@ function drawCharts(r, v) {
   drawCurveSvg({ svgId: "chartS", K: q => kS(v, q), color: "var(--mint)", label: "satın alma K_s(Q)", Q: r.S.Q, Kstar: r.S.K }, sc);
   drawBreakevenSvg(v, sc);
   $("bbText").textContent = breakEvenText(v);
-  $("chartSummary").textContent = `Üretim: Q* = ${fmt2.format(r.U.Q)} adet, K* = ${fmt.format(Math.round(r.U.K))} $. Satın alma: Q* = ${fmt2.format(r.S.Q)} adet, K* = ${fmt.format(Math.round(r.S.K))} $.`;
 }
 
 function renderSteps(v, r) {
   const n = x => fmt2.format(x);
   const m = x => fmt.format(Math.round(x));
-  const days = x => fmt.format(Math.round(x * 365));
+  const gun = x => fmt.format(Math.round(x * 365));
   const step = (k, title, body) =>
     `<li class="step"><span class="sn">${k}</span><div><h4>${title}</h4>${body}</div></li>`;
   const eq = s => `<code class="math">${s}</code>`;
 
   const f = r.U.f;
   const Ienb = r.U.Q * f;
-  const t1 = r.U.Q / v.P;
-  const t2 = Ienb / v.D;
-  const T = r.U.Q / v.D;
   const produce = r.U.K < r.S.K;
 
   $("steps").innerHTML = `
@@ -1477,17 +1461,19 @@ function renderSteps(v, r) {
         ${step(1, "Taşıma maliyeti", `<p>h = i · c<sub>s</sub></p>${rateEq(v, "cs", r.S.h)}`)}
         ${step(2, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)·h + D·c<sub>s</sub></p>${eq(`K(Q) = ${m(v.As * v.D)}/Q + ${n(r.S.h / 2)}·Q + ${m(v.D * v.cs)}`)}`)}
         ${step(3, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2AD/h)</p>${eq(`Q* = √(${m(2 * v.As * v.D)} / ${n(r.S.h)}) = ${n(r.S.Q)} adet`)}`)}
-        ${step(4, "Toplam maliyet", `<p>K* = AD/Q* + Q*·h/2 + D·c<sub>s</sub></p>${eq(`K* = ${m(r.S.order)} + ${m(r.S.stock)} + ${m(r.S.buy)} = ${m(r.S.K)} $`)}`)}
+        ${step(4, "Toplam maliyet", `<p>K* = AD/Q* + (Q*/2)·h + D·c<sub>s</sub></p>${eq(`K* = ${m(r.S.order)} + ${m(r.S.stock)} + ${m(r.S.buy)} = ${m(r.S.K)} $`)}`)}
+        ${step(5, "Çevrim süresi ve sipariş sayısı", `<p>T = Q*/D, &nbsp;N = D/Q*</p>${eq(`T = ${n(r.S.Q)} / ${m(v.D)} = ${n(r.S.Q / v.D)} yıl ≈ ${gun(r.S.Q / v.D)} gün`)}${eq(`N = ${m(v.D)} / ${n(r.S.Q)} = ${n(v.D / r.S.Q)} sipariş/yıl`)}`)}
       </ol>
     </div>
     <div>
       <h3>Üretim · Model II</h3>
       <ol>
         ${step(1, "Taşıma maliyeti ve üretim payı", `<p>h = i · c<sub>ü</sub>, &nbsp;1 − D/P</p>${rateEq(v, "cu", r.U.h)}${eq(`1 − D/P = ${n(f)}`)}`)}
-        ${step(2, "Üretim ve tükenme dönemleri (Q* için)", `<p>t1 = Q/P, &nbsp;I_enb = Q(1 − D/P), &nbsp;t2 = I_enb/D, &nbsp;T = Q/D</p>${eq(`t1 = ${n(r.U.Q)}/${m(v.P)} = ${n(t1)} yıl ≈ ${days(t1)} gün`)}${eq(`I_enb = ${n(r.U.Q)} · ${n(f)} = ${n(Ienb)} adet`)}${eq(`t2 = ${n(Ienb)}/${m(v.D)} = ${n(t2)} yıl ≈ ${days(t2)} gün`)}${eq(`T = ${n(r.U.Q)}/${m(v.D)} = ${n(T)} yıl = t1 + t2`)}`)}
-        ${step(3, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)(1 − D/P)·h + D·c<sub>ü</sub></p>${eq(`K(Q) = ${m(v.Au * v.D)}/Q + ${n(f * r.U.h / 2)}·Q + ${m(v.D * v.cu)}`)}`)}
-        ${step(4, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2A<sub>ü</sub>D / [(1 − D/P)·h])</p>${eq(`Q* = √(${m(2 * v.Au * v.D)} / ${n(f * r.U.h)}) = ${n(r.U.Q)} adet`)}`)}
-        ${step(5, "Toplam maliyet", `<p>K* = AD/Q* + I<sub>ort</sub>·h + D·c<sub>ü</sub>, &nbsp;I<sub>ort</sub> = I<sub>enb</sub>/2</p>${eq(`K* = ${m(r.U.order)} + ${m(r.U.stock)} + ${m(r.U.buy)} = ${m(r.U.K)} $`)}`)}
+        ${step(2, "Maliyet fonksiyonu", `<p>K(Q) = AD/Q + (Q/2)(1 − D/P)·h + D·c<sub>ü</sub></p>${eq(`K(Q) = ${m(v.Au * v.D)}/Q + ${n(f * r.U.h / 2)}·Q + ${m(v.D * v.cu)}`)}`)}
+        ${step(3, "Optimum", `<p>dK/dQ = 0 ⇒ Q* = √(2A<sub>ü</sub>D / [(1 − D/P)·h])</p>${eq(`Q* = √(${m(2 * v.Au * v.D)} / ${n(f * r.U.h)}) = ${n(r.U.Q)} adet`)}`)}
+        ${step(4, "Maksimum ve ortalama stok", `<p>I<sub>enb</sub> = Q*(1 − D/P), &nbsp;Ī = I<sub>enb</sub>/2</p>${eq(`I_enb = ${n(r.U.Q)} · ${n(f)} = ${n(Ienb)} adet`)}${eq(`Ī = ${n(Ienb)} / 2 = ${n(Ienb / 2)} adet`)}`)}
+        ${step(5, "Üretim ve tükenme süreleri", `<p>t1 = Q*/P (üretim süresi), &nbsp;t2 = I<sub>enb</sub>/D (tükenme süresi), &nbsp;T = t1 + t2 = Q*/D</p>${eq(`t1 = ${n(r.U.Q)} / ${m(v.P)} ≈ ${gun(r.U.Q / v.P)} gün`)}${eq(`t2 = ${n(Ienb)} / ${m(v.D)} ≈ ${gun(Ienb / v.D)} gün`)}${eq(`T = ${gun(r.U.Q / v.P)} + ${gun(Ienb / v.D)} ≈ ${gun(r.U.Q / v.D)} gün`)}`)}
+        ${step(6, "Toplam maliyet", `<p>K* = AD/Q* + Ī·h + D·c<sub>ü</sub></p>${eq(`K* = ${m(r.U.order)} + ${m(r.U.stock)} + ${m(r.U.buy)} = ${m(r.U.K)} $`)}`)}
       </ol>
     </div>
     <div class="decision ${produce ? "produce" : ""}">
@@ -1704,7 +1690,6 @@ function render() {
   const err = validate(v);
   $("err").hidden = !err;
   $("err").textContent = err;
-  $("chartsArea").hidden = !!err;
   if (err) {
     $("verdict").textContent = "—";
     $("why").textContent = "";
@@ -1731,6 +1716,9 @@ function render() {
   const pct = diff / Math.max(r.S.K, r.U.K) * 100;
   $("verdict").textContent = produce ? "Üret" : "Satın al";
   $("verdictBox").classList.toggle("produce", produce);
+  const gunS = x => fmt.format(Math.round(x * 365));
+  const Ienb = r.U.Q * (1 - v.D / v.P);
+  $("cycleInfo").textContent = `Satın alma: her ${gunS(r.S.Q / v.D)} günde bir sipariş (yılda ${fmt2.format(v.D / r.S.Q)} sipariş). Üretim: her ${gunS(r.U.Q / v.D)} günde bir üretim çevrimi; çevrimde üretim süresi t1 = ${gunS(r.U.Q / v.P)} gün, üretimin durduğu tükenme süresi t2 = ${gunS(Ienb / v.D)} gün.`;
   $("why").textContent = (produce ? "Üretim" : "Satın alma") + " yıllık toplam maliyeti " + money(diff) +
     " (" + fmt2.format(pct) + "%) daha düşük. Optimum parti: " + fmt2.format(produce ? r.U.Q : r.S.Q) + " adet.";
   $("tagS").textContent = produce ? "" : "önerilen";
@@ -1744,12 +1732,17 @@ function render() {
 }
 
 for (const id of ["D", "P", "As", "Au", "cs", "cu", "i", "h"]) $(id).addEventListener("input", render);
-$("bbBtn").addEventListener("click", () => {
-  const open = $("bbBox").hidden;
-  $("bbBox").hidden = !open;
-  $("bbBtn").textContent = open ? "Başabaş noktasını gizle" : "Başabaş noktasını gör";
-  $("bbBtn").setAttribute("aria-expanded", String(open));
-});
+function wireToggle(btnId, slotId, openText, closeText) {
+  $(btnId).addEventListener("click", () => {
+    const slot = $(slotId);
+    const open = slot.hidden;
+    slot.hidden = !open;
+    $(btnId).textContent = open ? closeText : openText;
+    $(btnId).setAttribute("aria-expanded", String(open));
+  });
+}
+wireToggle("btnS", "slotS", "Satın alma maliyet eğrisini gör", "Satın alma maliyet eğrisini gizle");
+wireToggle("btnU", "slotU", "Üretim maliyet eğrisini gör", "Üretim maliyet eğrisini gizle");
 function setRateMode(mode) {
   rateMode = mode;
   document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
