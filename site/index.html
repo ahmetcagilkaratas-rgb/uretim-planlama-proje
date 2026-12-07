@@ -1591,6 +1591,13 @@ function drawCurveSvg(opts, sc) {
 /* Başabaş sentezi: iki eğri tek düşey aralıkta (ikisi de görünür). */
 function drawBreakevenSvg(v, sc, roots) {
   const svg = $("chartBB");
+  /* Başabaş grafiğinde kesişim her zaman görünür: Q aralığı tüm kökleri kapsayacak şekilde genişler. */
+  if (roots.length) {
+    sc = {
+      qLo: Math.max(0.5, Math.min(sc.qLo, 0.7 * roots[0])),
+      qHi: Math.max(sc.qHi, 1.3 * roots[roots.length - 1]),
+    };
+  }
   /* Gerçek K değerleri (kesişim K_s = K_ü olarak doğru görünsün). Düşey aralık, iki eğrinin
      bu Q aralığındaki değerlerinden hesaplanır; her iki eğri de görünür. */
   const N = 600;
