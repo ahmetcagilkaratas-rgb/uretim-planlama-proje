@@ -633,48 +633,7 @@ svg { width: 100%; height: auto; display: block; }
           <figcaption id="parcaGorselCap"></figcaption>
         </figure>
       </section>
-      <dialog id="adDialog" class="dlg" aria-labelledby="adDlgBaslik">
-        <h2 id="adDlgBaslik">Adınız</h2>
-        <form id="adForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
-          <div class="field"><label for="adAlan">Ad soyad</label><input id="adAlan" type="text" maxlength="80" required></div>
-          <div class="dlg-actions">
-            <button class="btn" id="adIptal" type="button">Vazgeç</button>
-            <button class="btn navy" type="submit">Kaydet</button>
-          </div>
-        </form>
-      </dialog>
-      <dialog id="kararDialog" class="dlg" aria-labelledby="kararDlgBaslik">
-        <h2 id="kararDlgBaslik">Kararı günlüğe kaydet</h2>
-        <form id="kararForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
-          <div class="field"><label for="kararGerekce">Gerekçe (isteğe bağlı)</label><textarea id="kararGerekce" rows="4" maxlength="500"></textarea></div>
-          <div class="dlg-actions">
-            <button class="btn" id="kararIptal" type="button">Vazgeç</button>
-            <button class="btn navy" type="submit">Kaydet</button>
-          </div>
-        </form>
-      </dialog>
-      <dialog id="parcaDialog" class="dlg" aria-labelledby="parcaDlgBaslik">
-        <h2 id="parcaDlgBaslik">Parça kaydı</h2>
-        <form id="parcaForm" class="parca-form">
-          <div class="field"><label for="pKod">Parça kodu</label><input id="pKod" type="text" required></div>
-          <div class="field"><label for="pAd">Parça adı</label><input id="pAd" type="text" required></div>
-          <div class="field"><label for="pBirim">Birim</label>
-            <select id="pBirim">
-              <option>adet</option><option>takım</option><option>set</option><option>paket</option><option>rulo</option>
-              <option>kg</option><option>g</option><option>ton</option>
-              <option>m</option><option>m²</option><option>m³</option><option>litre</option>
-            </select>
-          </div>
-          <div class="field"><label for="pUrun">Ürün</label><input id="pUrun" type="text"></div>
-          <div class="field"><label for="pD">Yıllık talep, D</label><input id="pD" type="number" inputmode="decimal" min="0" step="any" required></div>
-          <div class="field"><label for="pES">Emniyet stoğu</label><input id="pES" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
-          <div class="dlg-actions">
-            <button class="btn" id="parcaIptal" type="button">Vazgeç</button>
-            <button class="btn navy" type="submit">Parçayı kaydet</button>
-          </div>
-        </form>
-        <p class="hint">Aynı parça kodu varsa kayıt güncellenir.</p>
-      </dialog>
+      
       <section class="card" aria-label="Girdiler">
         <div class="res-head">
           <h2>Girdiler</h2>
@@ -898,6 +857,49 @@ svg { width: 100%; height: auto; display: block; }
   </div>
 </main>
 
+<!-- Pencereler: her sayfada görünmesi ve betik çalışmadan önce bulunması için burada -->
+      <dialog id="kararDialog" class="dlg" aria-labelledby="kararDlgBaslik">
+        <h2 id="kararDlgBaslik">Kararı günlüğe kaydet</h2>
+        <form id="kararForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
+          <div class="field"><label for="kararGerekce">Gerekçe (isteğe bağlı)</label><textarea id="kararGerekce" rows="4" maxlength="500"></textarea></div>
+          <div class="dlg-actions">
+            <button class="btn" id="kararIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Kaydet</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="adDialog" class="dlg" aria-labelledby="adDlgBaslik">
+        <h2 id="adDlgBaslik">Adınız</h2>
+        <form id="adForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
+          <div class="field"><label for="adAlan">Ad soyad</label><input id="adAlan" type="text" maxlength="80" required></div>
+          <div class="dlg-actions">
+            <button class="btn" id="adIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Kaydet</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="parcaDialog" class="dlg" aria-labelledby="parcaDlgBaslik">
+        <h2 id="parcaDlgBaslik">Parça kaydı</h2>
+        <form id="parcaForm" class="parca-form">
+          <div class="field"><label for="pKod">Parça kodu</label><input id="pKod" type="text" required></div>
+          <div class="field"><label for="pAd">Parça adı</label><input id="pAd" type="text" required></div>
+          <div class="field"><label for="pBirim">Birim</label>
+            <select id="pBirim">
+              <option>adet</option><option>takım</option><option>set</option><option>paket</option><option>rulo</option>
+              <option>kg</option><option>g</option><option>ton</option>
+              <option>m</option><option>m²</option><option>m³</option><option>litre</option>
+            </select>
+          </div>
+          <div class="field"><label for="pUrun">Ürün</label><input id="pUrun" type="text"></div>
+          <div class="field"><label for="pD">Yıllık talep, D</label><input id="pD" type="number" inputmode="decimal" min="0" step="any" required></div>
+          <div class="field"><label for="pES">Emniyet stoğu</label><input id="pES" type="number" inputmode="decimal" min="0" step="any" value="0"></div>
+          <div class="dlg-actions">
+            <button class="btn" id="parcaIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Parçayı kaydet</button>
+          </div>
+        </form>
+        <p class="hint">Aynı parça kodu varsa kayıt güncellenir.</p>
+      </dialog>
 <section class="sheet" id="reportView" hidden aria-label="Üst yönetim raporu">
   <div class="sheet-bar">
     <button class="btn" id="reportClose" type="button">Kapat</button>
@@ -1247,8 +1249,6 @@ async function loadGecmis() {
   $("gecmisTable").innerHTML = `<thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Tablo</th><th>Kayıt</th><th>Değişiklik</th></tr></thead>` +
     `<tbody>${rows || '<tr><td colspan="5">Kayıt yok.</td></tr>'}</tbody>`;
 }
-
-
 let rateMode = "i";
 
 /* h = i · c in oran modu; girilen h doğrudan kullanılır in h modu. */
@@ -2304,8 +2304,6 @@ function excelIndir() {
 }
 $("excelBtn").addEventListener("click", excelIndir);
 $("gunlukExcelBtn").addEventListener("click", excelIndir);
-
-
 sb.auth.onAuthStateChange(async (event, session) => {
   if (!session) {
     if (supChannel) { sb.removeChannel(supChannel); supChannel = null; }
@@ -2371,6 +2369,5 @@ sb.auth.onAuthStateChange(async (event, session) => {
   });
 })();
 </script>
-
 </body>
 </html>
