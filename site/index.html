@@ -547,6 +547,19 @@ svg { width: 100%; height: auto; display: block; }
 .chart-slot svg { display: block; width: 100%; height: auto; }
 .cycle { margin-top: 12px; font-size: 14px; line-height: 1.6; }
 .act-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.tk-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; font-size: 13px; color: var(--muted); margin: 6px 0 14px; }
+.tk-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.tk-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .tk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tk-month h3 { font-size: 15px; margin: 0 0 8px; text-transform: capitalize; }
+.tk-week, .tk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.tk-week span { font-size: 11px; color: var(--muted); text-align: center; }
+.tk-cell { min-height: 46px; border-radius: 8px; padding: 4px 5px; background: var(--surface-2); font-size: 12px; font-family: var(--font-num); }
+.tk-cell.blank { background: transparent; }
+.tk-cell.today { outline: 2px solid var(--coral); outline-offset: -2px; }
+.tk-cell.start { box-shadow: inset 0 0 0 2px #1d3a8f; }
+.tk-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.tk-dots .tk-dot { width: 9px; height: 9px; margin: 0; }
 .sup-form-title { margin-top: 18px; }
 #gunlukTable small { color: var(--muted); }
 </style>
@@ -824,7 +837,14 @@ svg { width: 100%; height: auto; display: block; }
           <div class="field" style="margin:0"><label for="takvimTarih">Başlangıç tarihi</label><input id="takvimTarih" type="date"></div>
         </div>
         <p class="sum" id="takvimOzet"></p>
-        <div class="table-wrap"><table class="sens-table" id="takvimTable"></table></div>
+        <div class="tk-legend">
+          <span><i class="tk-dot" style="background:#1d6fd6"></i>Satın alma siparişi</span>
+          <span><i class="tk-dot" style="background:#2a9d5c"></i>Satın alma teslimi</span>
+          <span><i class="tk-dot" style="background:#c4501f"></i>Üretim başlar</span>
+          <span><i class="tk-dot" style="background:#e0a100"></i>Üretim biter</span>
+          <span><i class="tk-dot" style="background:#6b7280"></i>Stok tükenir</span>
+        </div>
+        <div id="takvimGrid" class="tk-grid"></div>
         <p class="note">Başlangıçta stok sıfır kabul edilir. Satın alma: ilk sipariş başlangıçtan teslim süresi kadar önce verilir, her parti T gün sonra gelir. Üretim: her çevrimde P hızıyla t1 süre üretilir, sonra stok T gün içinde tükenir.</p>
       </section>
     </div>
@@ -2048,23 +2068,54 @@ function renderTakvim(v, r) {
   if (!el) return;
   if (!el.value) el.value = isoLocal(new Date());
   if (!el.dataset.bagli) { el.dataset.bagli = "1"; el.addEventListener("change", () => render()); }
-  const t = takvimVerisi(v, r, parseLocal(el.value), 8);
+  const start = parseLocal(el.value);
+  const probe = takvimVerisi(v, r, start, 1);
+  const cycle = Math.max(1, Math.min(probe.Ts, probe.Tu));
+  const n = Math.min(60, Math.max(8, Math.ceil(92 / cycle) + 2));
+  const t = takvimVerisi(v, r, start, n);
+  const renk = { siparis: "#1d6fd6", teslim: "#2a9d5c", basla: "#c4501f", bitis: "#e0a100", tukenme: "#6b7280" };
+  const olaylar = {};
+  const ekle = (d, tip, etiket) => {
+    const k = isoLocal(d);
+    if (!olaylar[k]) olaylar[k] = [];
+    olaylar[k].push({ tip, etiket });
+  };
+  for (const x of t.rows) {
+    ekle(x.satinSiparis, "siparis", "Satın alma siparişi");
+    ekle(x.satinTeslim, "teslim", "Satın alma teslimi");
+    ekle(x.uretimBasla, "basla", "Üretim başlar");
+    ekle(x.uretimBitis, "bitis", "Üretim biter");
+    ekle(x.stokBitis, "tukenme", "Stok tükenir");
+  }
   const bugun = isoLocal(new Date());
-  const esit = (d, ref) => isoLocal(d) === ref ? ' style="font-weight:700;color:var(--coral)"' : "";
+  const baslangic = isoLocal(start);
+  const haftaGun = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+  let html = "";
+  for (let m = 0; m < 3; m++) {
+    const ay = new Date(start.getFullYear(), start.getMonth() + m, 1);
+    const gunSayisi = new Date(ay.getFullYear(), ay.getMonth() + 1, 0).getDate();
+    const bosluk = (ay.getDay() + 6) % 7;
+    let hucre = "";
+    for (let b = 0; b < bosluk; b++) hucre += '<div class="tk-cell blank"></div>';
+    for (let g = 1; g <= gunSayisi; g++) {
+      const d = new Date(ay.getFullYear(), ay.getMonth(), g);
+      const k = isoLocal(d);
+      const sinif = ["tk-cell"] ;
+      if (k === bugun) sinif.push("today");
+      if (k === baslangic) sinif.push("start");
+      const noktalar = (olaylar[k] || []).map(o =>
+        `<i class="tk-dot" style="background:${renk[o.tip]}" title="${esc(o.etiket)} · ${esc(DATE_TR(d))}"></i>`).join("");
+      hucre += `<div class="${sinif.join(" ")}"><span>${g}</span><div class="tk-dots">${noktalar}</div></div>`;
+    }
+    html += `<div class="tk-month"><h3>${esc(ay.toLocaleDateString("tr-TR", { month: "long", year: "numeric" }))}</h3>` +
+      `<div class="tk-week">${haftaGun.map(h => `<span>${h}</span>`).join("")}</div>` +
+      `<div class="tk-days">${hucre}</div></div>`;
+  }
+  $("takvimGrid").innerHTML = html;
   $("takvimOzet").textContent =
-    `Satın alma: her ${gunStr(t.Ts)} günde bir parti; teslim süresi ${gunStr(t.tauS)} gün` +
-    (t.best ? ` (${t.best.s.name}).` : " (uygun tedarikçi yok, 0 gün kabul edildi).") +
-    ` Üretim: her ${gunStr(t.Tu)} günde bir çevrim; üretim süresi t1 = ${gunStr(t.t1)} gün.` +
+    `Satın alma: her ${gunStr(t.Ts)} günde bir parti (teslim süresi ${gunStr(t.tauS)} gün` +
+    (t.best ? `, ${t.best.s.name}` : "") + `). Üretim: her ${gunStr(t.Tu)} günde bir çevrim, üretim süresi ${gunStr(t.t1)} gün.` +
     (t.tauS > t.Ts ? " Teslim süresi parti aralığından uzun; birden fazla sipariş aynı anda açık olur." : "");
-  $("takvimTable").innerHTML =
-    `<thead><tr><th>No</th><th>Satın alma: sipariş</th><th>Satın alma: teslim</th><th>Üretim: başlama</th><th>Üretim: bitiş</th><th>Stok tükenir</th></tr></thead><tbody>` +
-    t.rows.map(x =>
-      `<tr><td>${x.i}</td>` +
-      `<td${esit(x.satinSiparis, bugun)}>${esc(DATE_TR(x.satinSiparis))}</td>` +
-      `<td${esit(x.satinTeslim, bugun)}>${esc(DATE_TR(x.satinTeslim))}</td>` +
-      `<td${esit(x.uretimBasla, bugun)}>${esc(DATE_TR(x.uretimBasla))}</td>` +
-      `<td${esit(x.uretimBitis, bugun)}>${esc(DATE_TR(x.uretimBitis))}</td>` +
-      `<td${esit(x.stokBitis, bugun)}>${esc(DATE_TR(x.stokBitis))}</td></tr>`).join("") + `</tbody>`;
 }
 
 /* ---------- 4) Kur duyarlılığı ---------- */
