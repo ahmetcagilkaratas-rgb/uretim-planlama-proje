@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="gorseller/kaynaklar.js"></script>
 </head>
 <body>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1043,7 +1044,7 @@ function setBirim(b) {
 $("birimSec").addEventListener("change", () => setUnits($("birimSec").value));
 
 let gorseller = {};
-fetch("gorseller/kaynaklar.json").then(r => (r.ok ? r.json() : {})).then(j => { gorseller = j; }).catch(() => {});
+gorseller = window.GORSELLER || {};
 
 function renderParcaBilgi() {
   const p = parcalar.find(x => x.id === $("parcaSec").value);
@@ -2362,7 +2363,8 @@ sb.auth.onAuthStateChange(async (event, session) => {
   var btn = document.getElementById("installBtn");
   var deferred = null;
   var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
-  btn.hidden = standalone;
+  /* Masaüstü uygulaması (Electron) ve yüklenmiş uygulama için yükleme düğmesi gösterilmez. */
+  btn.hidden = standalone || /Electron/.test(navigator.userAgent);
 
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
