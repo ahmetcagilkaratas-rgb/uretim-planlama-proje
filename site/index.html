@@ -679,7 +679,7 @@ svg { width: 100%; height: auto; display: block; }
         <p class="hint" id="startHint">Başlamak için yukarıdan bir parça seçin ya da yıllık talep D ve üretim hızı P değerlerini girin. P, D'den büyük olmalıdır.</p>
         <p class="hint" id="paramNot" hidden>Üretim parametreleri (P, c_ü, A_ü, i, h) yönetici tarafından belirlenir ve burada salt okunurdur.</p>
         <p class="hint" id="paramKapsam"></p>
-        <button class="btn navy" id="paramKaydet" type="button" data-role="yonetici">Parametreleri kaydet</button>
+        <button class="btn navy" id="paramKaydet" type="button" data-role="yonetici">Parça girdilerini kaydet</button>
       </section>
       <a class="btn navy" href="#karar">Sonucu gör</a>
     </div>
@@ -1171,6 +1171,8 @@ async function loadParametreler() {
     $("Au").value = data.a_u;
     $("i").value = data.i;
     if (data.h != null) $("h").value = data.h;
+    if (data.c_s != null) $("cs").value = data.c_s;
+    if (data.a_s != null) $("As").value = data.a_s;
     render();
   }
 }
@@ -1185,6 +1187,8 @@ $("paramKaydet").addEventListener("click", async () => {
     c_u: Number($("cu").value),
     a_u: Number($("Au").value),
     i: Number($("i").value),
+    c_s: Number($("cs").value),
+    a_s: Number($("As").value),
     h: rateMode === "h" && $("h").value !== "" ? Number($("h").value) : null
   };
   if (!(row.p > 0) || row.c_u < 0 || row.a_u < 0 || row.i < 0 || (row.h !== null && row.h < 0)) {
@@ -1193,6 +1197,10 @@ $("paramKaydet").addEventListener("click", async () => {
   }
   const { error } = await sb.from("parametreler").upsert(row, { onConflict: pid ? "parca_id" : "ad" });
   if (error) { showMsg("Parametreler kaydedilemedi: " + error.message); return; }
+  if (pid) {
+    const { error: dErr } = await sb.from("parcalar").update({ yillik_talep_d: Number($("D").value) }).eq("id", pid);
+    if (dErr) { showMsg("Talep kaydedilemedi: " + dErr.message); return; }
+  }
   showMsg("");
   $("paramKapsam").textContent = pid ? "Bu parça için kayıtlı parametreler." : "Genel varsayılan parametreler (parça seçilmedi).";
 });
