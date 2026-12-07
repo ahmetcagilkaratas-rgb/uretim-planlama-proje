@@ -563,6 +563,14 @@ svg { width: 100%; height: auto; display: block; }
     <form class="login-card" id="loginForm" autocomplete="on">
       <h2>Giriş yap</h2>
       <p class="lead">Devam etmek için hesap bilgilerinizi girin.</p>
+      <div class="field">
+        <label for="hesapSec">Hesap seç <span class="unit">hızlı giriş</span></label>
+        <select id="hesapSec" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);font-size:16px">
+          <option value="">— Hesap seçin —</option>
+          <option value="ahmetcagilkaratas@gmail.com">Yönetici hesabı</option>
+          <option value="ahmetcagilkaratas+selen2@gmail.com">Satın alımcı hesabı</option>
+        </select>
+      </div>
       <label for="user">E-posta</label>
       <input id="user" name="email" type="email" autocomplete="username" required>
       <label for="pass">Şifre</label>
@@ -1431,8 +1439,8 @@ function rootMarks(roots, K, F) {
         ? `M${tip - 10},${ym - 6} L${tip},${ym} L${tip - 10},${ym + 6} Z`
         : `M${tip + 10},${ym - 6} L${tip},${ym} L${tip + 10},${ym + 6} Z`;
       const label = right
-        ? `<text x="${tip - 14}" y="${ym - 6}" text-anchor="end" font-size="12" fill="var(--fg)" font-family="var(--font-num)" ${HALO}>Başabaş ≈ ${fmtQ(q)} adet → grafik dışında</text>`
-        : `<text x="${tip + 14}" y="${ym - 6}" text-anchor="start" font-size="12" fill="var(--fg)" font-family="var(--font-num)" ${HALO}>← Başabaş ≈ ${fmtQ(q)} adet, grafik dışında</text>`;
+        ? `<text x="${tip - 14}" y="${T + 14}" text-anchor="end" font-size="12" fill="var(--fg)" font-family="var(--font-num)" ${HALO}>Başabaş ≈ ${fmtQ(q)} adet → grafik dışında</text>`
+        : `<text x="${tip + 14}" y="${T + 14}" text-anchor="start" font-size="12" fill="var(--fg)" font-family="var(--font-num)" ${HALO}>← Başabaş ≈ ${fmtQ(q)} adet, grafik dışında</text>`;
       out += `<path d="${arrow}" fill="var(--fg)"/>` + label;
     }
   }
@@ -1445,7 +1453,7 @@ function gridAndAxes(F) {
   const xt = niceTicks(F.xLo, F.xHi, 4).filter(q => q >= F.xLo && q <= F.xHi);
   return yt.map(y =>
     `<line x1="${L}" x2="${W - R}" y1="${F.py(y).toFixed(2)}" y2="${F.py(y).toFixed(2)}" stroke="var(--line)"/>` +
-    `<text x="${L - 8}" y="${(F.py(y) + 4).toFixed(2)}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(y))} $</text>`).join("") +
+    `<text x="${L - 8}" y="${(F.py(y) + 4).toFixed(2)}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(y) || 0)} $</text>`).join("") +
     xt.map(q =>
       `<line x1="${F.px(q).toFixed(2)}" x2="${F.px(q).toFixed(2)}" y1="${T}" y2="${H - B}" stroke="var(--line)" opacity=".5"/>` +
       `<text x="${F.px(q).toFixed(2)}" y="${H - B + 16}" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(q))}</text>`).join("");
@@ -1468,35 +1476,45 @@ function clipDef(clipId) {
 /* Tek eğri: kendi düşey aralığı, Q* işareti ve başabaş işaretleri. */
 function drawCurveSvg(opts, sc) {
   const svg = $(opts.svgId);
-  const { yLo, yHi } = yRangeFor(opts.K, sc.qLo, sc.qHi);
+  /* Grafikte sabit terim (D·c) çıkarılır: eğrinin şekli yalnızca Q'ya bağlı kısımdan oluşur ve
+     her girdi kombinasyonunda aynı kase görünümünü verir. K* etikette tam değeriyle yazılır. */
+  const V = q => opts.K(q) - opts.base;
+  const { yLo, yHi } = yRangeFor(V, sc.qLo, sc.qHi);
   const F = plotFrame(sc.qLo, sc.qHi, yLo, yHi);
   const { W, H, L, R, T, B } = CHART;
   const clipId = "clip-" + opts.svgId;
   let marks = "";
   if (opts.Q !== undefined) {
     marks += `<line x1="${F.px(opts.Q).toFixed(2)}" x2="${F.px(opts.Q).toFixed(2)}" y1="${T}" y2="${H - B}" stroke="${opts.color}" stroke-dasharray="3 4" opacity=".7"/>` +
-      `<circle cx="${F.px(opts.Q).toFixed(2)}" cy="${F.py(opts.Kstar).toFixed(2)}" r="5" fill="${opts.color}" stroke="var(--surface)" stroke-width="2"/>` +
-      `<text x="${F.px(opts.Q).toFixed(2)}" y="${T + 12}" text-anchor="middle" font-size="12" fill="${opts.color}" font-family="var(--font-num)" ${HALO}>Q* ${fmt.format(Math.round(opts.Q))}</text>`;
+      `<circle cx="${F.px(opts.Q).toFixed(2)}" cy="${F.py(V(opts.Q)).toFixed(2)}" r="5" fill="${opts.color}" stroke="var(--surface)" stroke-width="2"/>` +
+      `<text x="${F.px(opts.Q).toFixed(2)}" y="${T + 12}" text-anchor="middle" font-size="12" fill="${opts.color}" font-family="var(--font-num)" ${HALO}>Q* ${fmt.format(Math.round(opts.Q))} · K* ${fmt.format(Math.round(opts.Kstar))} $</text>`;
   }
-  marks += rootMarks(opts.roots || [], opts.K, F);
+  marks += rootMarks(opts.roots || [], V, F);
   svg.innerHTML = clipDef(clipId) + gridAndAxes(F) +
-    curvePath(opts.K, F, opts.color, clipId) + marks +
-    `<text x="${L}" y="${H - 4}" font-size="12" fill="var(--muted)">Q (adet) · ${opts.label}</text>`;
+    curvePath(V, F, opts.color, clipId) + marks +
+    `<text x="${L}" y="${H - 4}" font-size="12" fill="var(--muted)">Q (adet) · ${opts.label} (sabit D·c çıkarıldı)</text>`;
   svg.dataset.qlo = sc.qLo; svg.dataset.qhi = sc.qHi; svg.dataset.ylo = yLo; svg.dataset.yhi = yHi;
 }
 
 /* Başabaş sentezi: iki eğri tek düşey aralıkta (ikisi de görünür). */
 function drawBreakevenSvg(v, sc, roots) {
   const svg = $("chartBB");
-  const a = yRangeFor(q => kS(v, q), sc.qLo, sc.qHi);
-  const b = yRangeFor(q => kU(v, q), sc.qLo, sc.qHi);
-  const F = plotFrame(sc.qLo, sc.qHi, Math.min(a.yLo, b.yLo), Math.max(a.yHi, b.yHi));
+  /* Gerçek K değerleri (kesişim K_s = K_ü olarak doğru görünsün). Düşey aralık, iki eğrinin
+     bu Q aralığındaki değerlerinden hesaplanır; her iki eğri de görünür. */
+  const N = 600;
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < N; j++) {
+    const q = sc.qLo + j * (sc.qHi - sc.qLo) / (N - 1);
+    for (const y of [kS(v, q), kU(v, q)]) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  }
+  const span = hi - lo;
+  const F = plotFrame(sc.qLo, sc.qHi, lo - 0.04 * span, hi + 0.02 * span);
   const clipId = "clip-chartBB";
   svg.innerHTML = clipDef(clipId) + gridAndAxes(F) +
     curvePath(q => kS(v, q), F, "var(--mint)", clipId) +
     curvePath(q => kU(v, q), F, "var(--coral)", clipId) +
     rootMarks(roots, q => kS(v, q), F) +
-    `<text x="${CHART.L}" y="${CHART.H - 4}" font-size="12" fill="var(--muted)">Q (adet) · mavi: satın alma, turuncu: üretim</text>`;
+    `<text x="${CHART.L}" y="${CHART.H - 4}" font-size="12" fill="var(--muted)">Q (adet) · mavi: satın alma · turuncu: üretim</text>`;
   svg.dataset.qlo = sc.qLo; svg.dataset.qhi = sc.qHi; svg.dataset.ylo = F.yLo; svg.dataset.yhi = F.yHi;
 }
 
@@ -1504,8 +1522,11 @@ function drawBreakevenSvg(v, sc, roots) {
 function drawCharts(r, v) {
   const sc = chartScale(r);
   const roots = breakEven(v);
-  drawCurveSvg({ svgId: "chartU", K: q => kU(v, q), color: "var(--coral)", label: "üretim K_ü(Q)", Q: r.U.Q, Kstar: r.U.K, roots }, sc);
-  drawCurveSvg({ svgId: "chartS", K: q => kS(v, q), color: "var(--mint)", label: "satın alma K_s(Q)", Q: r.S.Q, Kstar: r.S.K, roots }, sc);
+  /* Her eğri kendi Q* değerinin çevresinde (0,4–1,8 kat) gösterilir; böylece kase her girdi kümesinde görünür. */
+  const scU = { qLo: 0.4 * r.U.Q, qHi: 1.8 * r.U.Q };
+  const scS = { qLo: 0.4 * r.S.Q, qHi: 1.8 * r.S.Q };
+  drawCurveSvg({ svgId: "chartU", K: q => kU(v, q), base: v.D * v.cu, color: "var(--coral)", label: "üretim K_ü(Q)", Q: r.U.Q, Kstar: r.U.K, roots }, scU);
+  drawCurveSvg({ svgId: "chartS", K: q => kS(v, q), base: v.D * v.cs, color: "var(--mint)", label: "satın alma K_s(Q)", Q: r.S.Q, Kstar: r.S.K, roots }, scS);
   drawBreakevenSvg(v, sc, roots);
   $("bbText").textContent = breakEvenText(v);
 }
@@ -1879,6 +1900,14 @@ $("stepsBtn").addEventListener("click", () => {
   $("stepsBtn").textContent = open ? "Adımları gizle" : "Çözüm adımları";
   $("stepsBtn").setAttribute("aria-expanded", String(open));
   render();
+});
+
+/* Hesap seçildiğinde e-posta alanı dolar; kullanıcı yalnızca şifreyi yazar. */
+$("hesapSec").addEventListener("change", () => {
+  if ($("hesapSec").value) {
+    $("user").value = $("hesapSec").value;
+    $("pass").focus();
+  }
 });
 
 $("loginForm").addEventListener("submit", async e => {
