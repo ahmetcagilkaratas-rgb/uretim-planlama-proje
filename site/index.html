@@ -1591,30 +1591,72 @@ function drawCurveSvg(opts, sc) {
 /* Başabaş sentezi: iki eğri tek düşey aralıkta (ikisi de görünür). */
 function drawBreakevenSvg(v, sc, roots) {
   const svg = $("chartBB");
-  /* Başabaş grafiğinde kesişim her zaman görünür: Q aralığı tüm kökleri kapsayacak şekilde genişler. */
+  /* Kesişim her zaman görünür: Q aralığı tüm kökleri kapsar. */
   if (roots.length) {
     sc = {
       qLo: Math.max(0.5, Math.min(sc.qLo, 0.7 * roots[0])),
       qHi: Math.max(sc.qHi, 1.3 * roots[roots.length - 1]),
     };
   }
-  /* Gerçek K değerleri (kesişim K_s = K_ü olarak doğru görünsün). Düşey aralık, iki eğrinin
-     bu Q aralığındaki değerlerinden hesaplanır; her iki eğri de görünür. */
-  const N = 600;
-  let lo = Infinity, hi = -Infinity;
-  for (let j = 0; j < N; j++) {
-    const q = sc.qLo + j * (sc.qHi - sc.qLo) / (N - 1);
-    for (const y of [kS(v, q), kU(v, q)]) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-  }
-  const span = hi - lo;
-  const F = plotFrame(sc.qLo, sc.qHi, lo - 0.04 * span, hi + 0.02 * span);
+  const r = compute(v);
+  /* Ortak sabit D·c_s iki eğriden de çıkarılır: kesişim (K_s = K_ü) değişmez, kaseler görünür olur. */
+  const c0 = v.D * v.cs;
+  const VS = q => kS(v, q) - c0;
+  const VU = q => kU(v, q) - c0;
+  const W = 640, H = 360, L = 112, R = 26, T = 34, B = 104;
+  const NAVY = "#1d3a8f", ORANGE = "#c4501f", GRAY = "#6b7280";
+  const vmin = Math.min(r.S.K - c0, r.U.K - c0);
+  const rootV = roots.map(q => VS(q));
+  const vTop = Math.max(VS(sc.qLo), VS(sc.qHi), VU(sc.qLo), VU(sc.qHi), ...rootV);
+  const yLo = vmin - 0.08 * (vTop - vmin);
+  const yHi = vTop + 0.04 * (vTop - vmin);
+  const px = q => L + (q - sc.qLo) / (sc.qHi - sc.qLo) * (W - L - R);
+  const py = y => T + (1 - (y - yLo) / (yHi - yLo)) * (H - T - B);
+  const xs = Array.from({ length: 800 }, (_, j) => sc.qLo + j * (sc.qHi - sc.qLo) / 799);
+  const yol = fn => xs.map((q, j) => `${j ? "L" : "M"}${px(q).toFixed(2)},${py(fn(q)).toFixed(2)}`).join(" ");
   const clipId = "clip-chartBB";
-  svg.innerHTML = clipDef(clipId) + gridAndAxes(F) +
-    curvePath(q => kS(v, q), F, "var(--mint)", clipId) +
-    curvePath(q => kU(v, q), F, "var(--coral)", clipId) +
-    rootMarks(roots, q => kS(v, q), F) +
-    `<text x="${CHART.L}" y="${CHART.H - 4}" font-size="12" fill="var(--muted)">Q (adet) · mavi: satın alma · turuncu: üretim</text>`;
-  svg.dataset.qlo = sc.qLo; svg.dataset.qhi = sc.qHi; svg.dataset.ylo = F.yLo; svg.dataset.yhi = F.yHi;
+  const yTicks = niceTicks(yLo, yHi, 5).filter(y => y >= yLo && y <= yHi).map(y =>
+    `<line x1="${L}" x2="${W - R}" y1="${py(y).toFixed(2)}" y2="${py(y).toFixed(2)}" stroke="var(--line)" stroke-dasharray="4 4"/>` +
+    `<text x="${L - 10}" y="${(py(y) + 5).toFixed(2)}" text-anchor="end" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(y))}</text>`).join("");
+  const xTicks = niceTicks(sc.qLo, sc.qHi, 6).filter(q => q >= sc.qLo && q <= sc.qHi).map(q =>
+    `<text x="${px(q).toFixed(2)}" y="${H - B + 20}" text-anchor="middle" font-size="13" fill="var(--muted)" font-family="var(--font-num)">${fmt.format(Math.round(q))}</text>`).join("");
+  let isaret = "";
+  /* Optimum: dikey kesikli çizgi, nokta, K* etiketi (tam değer) ve eksende Q* etiketi. */
+  const optimum = (q, vk, kTam, renk, ad) =>
+    `<line x1="${px(q).toFixed(2)}" x2="${px(q).toFixed(2)}" y1="${py(vk).toFixed(2)}" y2="${H - B}" stroke="${renk}" stroke-dasharray="5 5" opacity=".8"/>` +
+    `<circle cx="${px(q).toFixed(2)}" cy="${py(vk).toFixed(2)}" r="5.5" fill="${renk}"/>` +
+    `<text x="${px(q).toFixed(2)}" y="${(py(vk) + 22).toFixed(2)}" text-anchor="middle" font-size="13" font-weight="700" fill="${renk}" ${HALO}>${ad} = ${fmt.format(Math.round(kTam))} $</text>` +
+    `<text x="${px(q).toFixed(2)}" y="${H - B + 42}" text-anchor="middle" font-size="13" font-weight="700" fill="${renk}" font-family="var(--font-num)">${ad.replace("K", "Q")} ≈ ${fmt.format(Math.round(q))}</text>`;
+  isaret += optimum(r.S.Q, VS(r.S.Q), r.S.K, NAVY, "K*s");
+  isaret += optimum(r.U.Q, VU(r.U.Q), r.U.K, ORANGE, "K*ü");
+  /* Başabaş (kesişim): halka, kesikli çizgi, etiket ve açıklama (sola yerleşir, kesilmez). */
+  roots.forEach(q => {
+    const x = px(q), y = py(VS(q));
+    isaret += `<line x1="${x.toFixed(2)}" x2="${x.toFixed(2)}" y1="${y.toFixed(2)}" y2="${H - B}" stroke="${GRAY}" stroke-dasharray="2 4"/>` +
+      `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="12" fill="none" stroke="var(--fg)" stroke-width="2"/>` +
+      `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5" fill="var(--fg)"/>` +
+      (x < L + 200
+        ? `<line x1="${(x + 9).toFixed(2)}" y1="${(y - 9).toFixed(2)}" x2="${(x + 30).toFixed(2)}" y2="${(y - 30).toFixed(2)}" stroke="var(--fg)"/>` +
+          `<text x="${(x + 34).toFixed(2)}" y="${(y - 34).toFixed(2)}" text-anchor="start" font-size="13" font-weight="700" fill="var(--fg)" ${HALO}>BAŞABAŞ NOKTASI (K_s = K_ü)</text>`
+        : `<line x1="${(x - 9).toFixed(2)}" y1="${(y - 9).toFixed(2)}" x2="${(x - 30).toFixed(2)}" y2="${(y - 30).toFixed(2)}" stroke="var(--fg)"/>` +
+          `<text x="${(x - 34).toFixed(2)}" y="${(y - 34).toFixed(2)}" text-anchor="end" font-size="13" font-weight="700" fill="var(--fg)" ${HALO}>BAŞABAŞ NOKTASI (K_s = K_ü)</text>`) +
+      `<text x="${x.toFixed(2)}" y="${H - B + 64}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--fg)" font-family="var(--font-num)">Q_b ≈ ${fmt.format(Math.round(q))}</text>`;
+  });
+  const lejant = `<rect x="${W - R - 206}" y="${T + 6}" width="194" height="58" rx="6" fill="var(--surface)" stroke="var(--line)"/>` +
+    `<line x1="${W - R - 194}" x2="${W - R - 170}" y1="${T + 24}" y2="${T + 24}" stroke="${NAVY}" stroke-width="3"/>` +
+    `<text x="${W - R - 162}" y="${T + 28}" font-size="13" fill="var(--fg)">Satın alma: K_s(Q)</text>` +
+    `<line x1="${W - R - 194}" x2="${W - R - 170}" y1="${T + 48}" y2="${T + 48}" stroke="${ORANGE}" stroke-width="3"/>` +
+    `<text x="${W - R - 162}" y="${T + 52}" font-size="13" fill="var(--fg)">İç üretim: K_ü(Q)</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs><clipPath id="${clipId}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>` +
+    yTicks + xTicks +
+    `<g clip-path="url(#${clipId})">` +
+    `<path d="${yol(VS)}" fill="none" stroke="${NAVY}" stroke-width="3"/>` +
+    `<path d="${yol(VU)}" fill="none" stroke="${ORANGE}" stroke-width="3"/>` +
+    `</g>` +
+    isaret + lejant +
+    `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--fg)">Parti büyüklüğü, Q (adet)</text>` +
+    `<text transform="translate(24 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="14" font-weight="700" fill="var(--fg)">Yıllık maliyet, D·c_s çıkarılmış ($)</text>`;
 }
 
 /* Tüm grafikler ve başabaş metni. Gizli başabaş grafiği de her girdi değişiminde güncellenir. */
