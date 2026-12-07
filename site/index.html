@@ -12,6 +12,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -545,6 +546,9 @@ svg { width: 100%; height: auto; display: block; }
 .chart-slot { margin-top: 12px; }
 .chart-slot svg { display: block; width: 100%; height: auto; }
 .cycle { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.act-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.sup-form-title { margin-top: 18px; }
+#gunlukTable small { color: var(--muted); }
 </style>
 
 <section id="login" aria-label="Giriş">
@@ -601,6 +605,8 @@ svg { width: 100%; height: auto; display: block; }
     <a href="#basabas" data-go="basabas" data-hide-role="satin_alimci">Başabaş noktası</a>
     <a href="#duyarlilik" data-go="duyarlilik" data-hide-role="satin_alimci">Duyarlılık analizi</a>
     <a href="#tedarikci" data-go="tedarikci">Tedarikçi karşılaştırma</a>
+    <a href="#takvim" data-go="takvim">Sipariş takvimi</a>
+    <a href="#gunluk" data-go="gunluk">Karar günlüğü</a>
     <a href="#rapor" data-go="rapor" data-hide-role="satin_alimci">Rapor</a>
     <a href="#yonetim" data-go="yonetim" data-role="yonetici" hidden>Yönetim</a>
     <a class="btn navy pnav-cta" href="#tedarikci">Tedarikçileri gör</a>
@@ -633,6 +639,16 @@ svg { width: 100%; height: auto; display: block; }
           <div class="field"><label for="adAlan">Ad soyad</label><input id="adAlan" type="text" maxlength="80" required></div>
           <div class="dlg-actions">
             <button class="btn" id="adIptal" type="button">Vazgeç</button>
+            <button class="btn navy" type="submit">Kaydet</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="kararDialog" class="dlg" aria-labelledby="kararDlgBaslik">
+        <h2 id="kararDlgBaslik">Kararı günlüğe kaydet</h2>
+        <form id="kararForm" class="parca-form" style="grid-template-columns: minmax(0, 1fr);">
+          <div class="field"><label for="kararGerekce">Gerekçe (isteğe bağlı)</label><textarea id="kararGerekce" rows="4" maxlength="500"></textarea></div>
+          <div class="dlg-actions">
+            <button class="btn" id="kararIptal" type="button">Vazgeç</button>
             <button class="btn navy" type="submit">Kaydet</button>
           </div>
         </form>
@@ -710,6 +726,10 @@ svg { width: 100%; height: auto; display: block; }
           <div class="cycle" id="cycleInfo"></div>
         </div>
         <div class="err" id="err" hidden></div>
+        <div class="act-row">
+          <button class="btn navy" id="kararKaydetBtn" type="button">Kararı günlüğe kaydet</button>
+          <button class="btn" id="excelBtn" type="button">Excel'e aktar</button>
+        </div>
 
         <div class="opts">
           <div class="opt" id="optS">
@@ -809,6 +829,57 @@ svg { width: 100%; height: auto; display: block; }
       </form>
       <p class="note">Değerler veritabanında kayıtlıdır ve tüm kullanıcılar için aynıdır. Kalite puanı 1–5 arası değerlendirme notudur. "Seç" düğmesi tedarikçinin birim fiyatını ve sipariş maliyetini girdilere aktarır. Taşıma oranı şirket genelindedir.</p>
     </section>
+      <section class="card" aria-label="Kur duyarlılığı">
+        <h2>Kur duyarlılığı</h2>
+        <p class="note">Döviz kuru değişince en uygun tedarikçi ve karar değişiyor mu? Üretim maliyeti dolar bazlı olduğu için yalnızca tedarikçi tarafı etkilenir.</p>
+        <div class="table-wrap"><table class="sens-table" id="kurSenaryoTablo"></table></div>
+      </section>
+      <section class="card" aria-label="Seçili tedarikçi">
+        <h2>Seçili tedarikçi</h2>
+        <p class="sum" id="tedAd">Tablodan bir tedarikçi için "Seç" düğmesine basın.</p>
+        <div id="tedDetay" hidden>
+          <div class="chart-wrap">
+            <h3>Birim fiyat geçmişi</h3>
+            <svg id="fiyatSvg" viewBox="0 0 420 200" role="img" aria-label="Tedarikçi birim fiyat geçmişi"></svg>
+            <p class="note" id="fiyatNot"></p>
+          </div>
+          <h3 class="sup-form-title">Performans</h3>
+          <p class="sum" id="perfOzet"></p>
+          <div class="table-wrap"><table class="sens-table" id="olayTablo"></table></div>
+          <h3 class="sup-form-title">Olay kaydet</h3>
+          <form id="olayForm" class="sup-form">
+            <div class="field"><label for="olayTur">Olay türü</label><select id="olayTur"><option value="teslim">Teslimat</option><option value="kalite">Kalite sorunu</option></select></div>
+            <div class="field"><label for="olayTarih">Tarih</label><input id="olayTarih" type="date" required></div>
+            <div class="field"><label for="olayGecikme">Gecikme <span class="unit">gün (teslimat)</span></label><input id="olayGecikme" type="number" step="1" min="-365" value="0"></div>
+            <div class="field"><label for="olayNot">Not</label><input id="olayNot" type="text" maxlength="200"></div>
+            <button class="btn navy" type="submit">Olayı kaydet</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="page" data-page="takvim">
+      <section class="card" aria-label="Sipariş takvimi">
+        <div class="res-head">
+          <h2>Sipariş takvimi</h2>
+          <div class="field" style="margin:0"><label for="takvimTarih">Başlangıç tarihi</label><input id="takvimTarih" type="date"></div>
+        </div>
+        <p class="sum" id="takvimOzet"></p>
+        <div class="table-wrap"><table class="sens-table" id="takvimTable"></table></div>
+        <p class="note">Başlangıçta stok sıfır kabul edilir. Satın alma: ilk sipariş başlangıçtan teslim süresi kadar önce verilir, her parti T gün sonra gelir. Üretim: her çevrimde P hızıyla t1 süre üretilir, sonra stok T gün içinde tükenir.</p>
+      </section>
+    </div>
+
+    <div class="page" data-page="gunluk">
+      <section class="card" aria-label="Karar günlüğü">
+        <div class="res-head">
+          <h2>Karar günlüğü</h2>
+          <button class="btn" id="gunlukExcelBtn" type="button">Excel'e aktar</button>
+        </div>
+        <p class="sum" id="gunlukOzet"></p>
+        <div class="table-wrap"><table class="sens-table" id="gunlukTable"></table></div>
+        <p class="note">Satın alımcı kararları kaydeder, yönetici onaylar veya reddeder. Onay kaydı kimin ve ne zaman onayladığını saklar.</p>
+      </section>
     </div>
 
     <div class="page" data-page="duyarlilik" data-hide-role="satin_alimci">
@@ -867,7 +938,7 @@ function showApp() {
 
 /* Sayfa yönlendirmesi: adres çubuğundaki #sayfa değerine göre bir sayfa gösterilir.
    Geri ve ileri tuşları tarayıcı geçmişiyle çalışır. */
-const PAGES = ["girdiler", "karar", "basabas", "duyarlilik", "tedarikci", "rapor", "yonetim"];
+const PAGES = ["girdiler", "karar", "basabas", "duyarlilik", "tedarikci", "rapor", "yonetim", "takvim", "gunluk"];
 let myRole = null;
 let myUserId = null;
 function route() {
@@ -883,7 +954,8 @@ function route() {
   render();
   if (page === "yonetim" && myRole === "yonetici") { loadKurlar(); loadGecmis(); }
   if (page === "girdiler") loadParcalar();
-  if (page === "tedarikci") loadKurOzet();
+  if (page === "tedarikci") { loadKurOzet(); loadTedDetay(); }
+  if (page === "gunluk") loadGunluk();
 }
 window.addEventListener("hashchange", route);
 
@@ -1789,6 +1861,7 @@ function render() {
   }
 
   const r = compute(v);
+  lastV = v; lastR = r;
   $("qS").textContent = fmt2.format(r.S.Q);
   $("oS").textContent = money(r.S.order);
   $("hS").textContent = money(r.S.stock);
@@ -1815,6 +1888,8 @@ function render() {
   $("optS").classList.toggle("win", !produce);
   $("optU").classList.toggle("win", produce);
   drawCharts(r, v);
+  renderKurSenaryo(v, r);
+  renderTakvim(v, r);
   $("breakeven").textContent = breakEvenText(v);
   $("reportText").textContent = reportText(v, r);
   if (!$("steps").hidden) renderSteps(v, r);
@@ -1870,6 +1945,7 @@ $("supTable").addEventListener("click", e => {
   $("As").value = isFinite(aU) ? +aU.toFixed(4) : sup.A;
   buildSupTable();
   render();
+  loadTedDetay();
 });
 $("supBtn").addEventListener("click", () => {
   adviceOpen = true;
@@ -1930,6 +2006,306 @@ $("logout").addEventListener("click", async () => {
 buildSupTable();
 
 /* Oturum durumu: sayfa açılışında ve giriş/çıkışta çalışır. */
+/* ---------- Yeni özellikler: takvim, kur duyarlılığı, karar günlüğü, performans, fiyat geçmişi, Excel ---------- */
+let lastV = null, lastR = null;
+let fiyatCache = [], olayCache = [], kararCache = [];
+const DAY_MS = 86400000;
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseLocal = s => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+const dayPlus = (d, n) => new Date(d.getTime() + n * DAY_MS);
+const DATE_TR = d => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+const gunStr = x => fmt.format(Math.round(x) || 0);
+
+/* Tedarikçi yedekleri: uygunluk koşullarını sağlayanlar arasından en düşük K* (yoksa tümünden). */
+function enIyiTedarikci(v) {
+  const res = supplierResults(v).filter(x => x.ok);
+  const el = res.filter(supplierEligible);
+  const pool = el.length ? el : res;
+  return pool.length ? pool.reduce((a, b) => (b.K < a.K ? b : a)) : null;
+}
+
+/* ---------- 3) Sipariş takvimi ---------- */
+function takvimVerisi(v, r, start, n) {
+  const best = enIyiTedarikci(v);
+  const tauS = best ? Number(best.s.tau) || 0 : 0;
+  const Ts = r.S.Q / v.D * 365, Tu = r.U.Q / v.D * 365, t1 = r.U.Q / v.P * 365;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    rows.push({
+      i: i + 1,
+      satinSiparis: dayPlus(start, i * Ts - tauS),
+      satinTeslim: dayPlus(start, i * Ts),
+      uretimBasla: dayPlus(start, i * Tu),
+      uretimBitis: dayPlus(start, i * Tu + t1),
+      stokBitis: dayPlus(start, (i + 1) * Tu),
+    });
+  }
+  return { rows, Ts, Tu, t1, tauS, best };
+}
+
+function renderTakvim(v, r) {
+  const el = $("takvimTarih");
+  if (!el) return;
+  if (!el.value) el.value = isoLocal(new Date());
+  if (!el.dataset.bagli) { el.dataset.bagli = "1"; el.addEventListener("change", () => render()); }
+  const t = takvimVerisi(v, r, parseLocal(el.value), 8);
+  const bugun = isoLocal(new Date());
+  const esit = (d, ref) => isoLocal(d) === ref ? ' style="font-weight:700;color:var(--coral)"' : "";
+  $("takvimOzet").textContent =
+    `Satın alma: her ${gunStr(t.Ts)} günde bir parti; teslim süresi ${gunStr(t.tauS)} gün` +
+    (t.best ? ` (${t.best.s.name}).` : " (uygun tedarikçi yok, 0 gün kabul edildi).") +
+    ` Üretim: her ${gunStr(t.Tu)} günde bir çevrim; üretim süresi t1 = ${gunStr(t.t1)} gün.` +
+    (t.tauS > t.Ts ? " Teslim süresi parti aralığından uzun; birden fazla sipariş aynı anda açık olur." : "");
+  $("takvimTable").innerHTML =
+    `<thead><tr><th>No</th><th>Satın alma: sipariş</th><th>Satın alma: teslim</th><th>Üretim: başlama</th><th>Üretim: bitiş</th><th>Stok tükenir</th></tr></thead><tbody>` +
+    t.rows.map(x =>
+      `<tr><td>${x.i}</td>` +
+      `<td${esit(x.satinSiparis, bugun)}>${esc(DATE_TR(x.satinSiparis))}</td>` +
+      `<td${esit(x.satinTeslim, bugun)}>${esc(DATE_TR(x.satinTeslim))}</td>` +
+      `<td${esit(x.uretimBasla, bugun)}>${esc(DATE_TR(x.uretimBasla))}</td>` +
+      `<td${esit(x.uretimBitis, bugun)}>${esc(DATE_TR(x.uretimBitis))}</td>` +
+      `<td${esit(x.stokBitis, bugun)}>${esc(DATE_TR(x.stokBitis))}</td></tr>`).join("") + `</tbody>`;
+}
+
+/* ---------- 4) Kur duyarlılığı ---------- */
+function enIyiTedarikciKurla(v, kod, f) {
+  const eski = kurTL[kod];
+  if (!eski) return undefined;
+  kurTL[kod] = eski * f;
+  try { return enIyiTedarikci(v); } finally { kurTL[kod] = eski; }
+}
+
+function renderKurSenaryo(v, r) {
+  const tbl = $("kurSenaryoTablo");
+  if (!tbl) return;
+  const kurlar = [{ kod: "EUR", ad: "EUR değeri (USD'ye göre)" }, { kod: "TL", ad: "TL değeri" }];
+  const adimlar = [-0.2, -0.1, 0, 0.1, 0.2];
+  let govde = "";
+  for (const k of kurlar) {
+    if (!kurTL[k.kod]) { govde += `<tr><td>${k.ad}</td><td colspan="4" class="hint">${k.kod} kuru girilmedi</td></tr>`; continue; }
+    for (const a of adimlar) {
+      const b = enIyiTedarikciKurla(v, k.kod, 1 + a);
+      const satinK = b ? b.K : null;
+      const oneri = satinK !== null && satinK < r.U.K ? "Satın al" : "Üret";
+      const etiket = a === 0 ? "mevcut" : (a > 0 ? "+" : "") + Math.round(a * 100) + "%";
+      govde += `<tr${a === 0 ? ' class="cur"' : ""}><td>${k.ad}: ${etiket}</td>` +
+        `<td>${b ? esc(b.s.name) : "uygun tedarikçi yok"}</td>` +
+        `<td class="num">${satinK !== null ? gunStr(satinK) + " $" : "—"}</td>` +
+        `<td class="num">${gunStr(r.U.K)} $</td><td>${oneri}</td></tr>`;
+    }
+  }
+  tbl.innerHTML = `<thead><tr><th>Senaryo</th><th>En uygun tedarikçi</th><th class="num">Satın alma K*</th><th class="num">Üretim K*</th><th>Öneri</th></tr></thead><tbody>${govde}</tbody>`;
+}
+
+/* ---------- 5) Karar günlüğü ve onay ---------- */
+$("kararKaydetBtn").addEventListener("click", () => {
+  if (!lastR || !lastV || validate(lastV)) { showMsg("Önce geçerli girdilerle bir sonuç oluşturun."); return; }
+  $("kararGerekce").value = "";
+  $("kararDialog").showModal();
+});
+$("kararIptal").addEventListener("click", () => $("kararDialog").close());
+$("kararForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = lastV, r = lastR;
+  const row = {
+    parca_id: $("parcaSec").value || null,
+    oneri: r.U.K < r.S.K ? "Üret" : "Satın al",
+    q_s: r.S.Q, q_u: r.U.Q, k_s: r.S.K, k_u: r.U.K,
+    girdiler: { mod: v.mode, D: v.D, P: v.P, As: v.As, Au: v.Au, cs: v.cs, cu: v.cu, hS: v.hS, hU: v.hU },
+    gerekce: $("kararGerekce").value.trim() || null,
+    durum: "bekliyor",
+    hazirlayan: myUserId
+  };
+  const { error } = await sb.from("kararlar").insert(row);
+  if (error) { showMsg("Karar kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  $("kararDialog").close();
+  location.hash = "#gunluk";
+});
+
+async function loadGunluk() {
+  const { data, error } = await sb.from("kararlar").select("*").order("tarih", { ascending: false }).limit(100);
+  if (error) { $("gunlukTable").innerHTML = `<tr><td>Günlük yüklenemedi: ${esc(error.message)}</td></tr>`; return; }
+  kararCache = data || [];
+  const ids = [...new Set(kararCache.flatMap(x => [x.hazirlayan, x.onaylayan]).filter(Boolean))];
+  const ad = {};
+  if (ids.length) {
+    const { data: pr } = await sb.from("profiles").select("id,ad_soyad").in("id", ids);
+    for (const p of pr || []) ad[p.id] = p.ad_soyad && !p.ad_soyad.includes("@") ? p.ad_soyad : "Kullanıcı";
+  }
+  const parcaAd = {};
+  for (const p of parcalar) parcaAd[p.id] = p.parca_kodu + " · " + p.parca_adi;
+  const yonetici = myRole === "yonetici";
+  const bekleyen = kararCache.filter(x => x.durum === "bekliyor").length;
+  $("gunlukOzet").textContent = `${kararCache.length} kayıt, ${bekleyen} karar onay bekliyor.`;
+  const durumAd = { bekliyor: "Bekliyor", onaylandi: "Onaylandı", reddedildi: "Reddedildi" };
+  const satirlar = kararCache.map(x => {
+    const islem = yonetici && x.durum === "bekliyor"
+      ? `<button class="btn" data-onay="${x.id}" data-durum="onaylandi" type="button">Onayla</button> ` +
+        `<button class="btn" data-onay="${x.id}" data-durum="reddedildi" type="button">Reddet</button>`
+      : "";
+    const onay = x.onay_tarihi ? `<br><small>${esc(ad[x.onaylayan] || "")} · ${esc(DATE_TR(x.onay_tarihi))}</small>` : "";
+    return `<tr><td>${esc(DATE_TR(x.tarih))}</td>` +
+      `<td>${esc(x.parca_id ? (parcaAd[x.parca_id] || "—") : "Genel")}</td>` +
+      `<td>${esc(x.oneri)}</td>` +
+      `<td class="num">${fmt2.format(x.q_s)} / ${fmt2.format(x.q_u)}</td>` +
+      `<td class="num">${gunStr(x.k_s)} / ${gunStr(x.k_u)} $</td>` +
+      `<td>${durumAd[x.durum] || x.durum}${onay}</td>` +
+      `<td>${esc(ad[x.hazirlayan] || "—")}</td>` +
+      `<td>${esc(x.gerekce || "")}</td><td>${islem}</td></tr>`;
+  }).join("");
+  $("gunlukTable").innerHTML =
+    `<thead><tr><th>Tarih</th><th>Parça</th><th>Öneri</th><th class="num">Q* (s / ü)</th><th class="num">K* (s / ü)</th><th>Durum</th><th>Hazırlayan</th><th>Gerekçe</th><th></th></tr></thead>` +
+    `<tbody>${satirlar || '<tr><td colspan="9">Kayıt yok.</td></tr>'}</tbody>`;
+}
+
+$("gunlukTable").addEventListener("click", async e => {
+  const b = e.target.closest("[data-onay]");
+  if (!b) return;
+  const { error } = await sb.from("kararlar")
+    .update({ durum: b.dataset.durum, onaylayan: myUserId, onay_tarihi: new Date().toISOString() })
+    .eq("id", b.dataset.onay);
+  if (error) { showMsg("Onay kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  loadGunluk();
+});
+
+/* ---------- 6) Tedarikçi performansı ve 7) fiyat geçmişi ---------- */
+async function loadTedDetay() {
+  const s = selectedSup >= 0 ? suppliers[selectedSup] : null;
+  $("tedDetay").hidden = !s;
+  if (!s) { $("tedAd").textContent = 'Tablodan bir tedarikçi için "Seç" düğmesine basın.'; return; }
+  $("tedAd").textContent = `${s.name} · ${s.pb} · kalite ${s.q}/5`;
+  if (!$("olayTarih").value) $("olayTarih").value = isoLocal(new Date());
+  const [f, o] = await Promise.all([
+    sb.from("tedarikci_fiyat_gecmisi").select("tarih,birim_fiyat_c,siparis_maliyeti_a,para_birimi").eq("tedarikci_id", s.id).order("tarih"),
+    sb.from("tedarikci_olaylari").select("tarih,tur,gecikme_gun,not_metni").eq("tedarikci_id", s.id).order("tarih", { ascending: false }).limit(50)
+  ]);
+  if (f.error || o.error) { showMsg("Tedarikçi bilgisi yüklenemedi: " + (f.error || o.error).message); return; }
+  fiyatCache = f.data || [];
+  olayCache = o.data || [];
+  renderFiyatGrafik();
+  renderPerformans();
+}
+
+function renderFiyatGrafik() {
+  const svg = $("fiyatSvg");
+  const pts = fiyatCache.map(x => ({ t: new Date(x.tarih).getTime(), y: Number(x.birim_fiyat_c) }));
+  if (!pts.length) { svg.innerHTML = ""; $("fiyatNot").textContent = "Henüz fiyat kaydı yok."; return; }
+  const W = 420, H = 200, L = 58, R = 12, T = 12, B = 26;
+  const tMin = Math.min(...pts.map(p => p.t)), tMax = Math.max(...pts.map(p => p.t));
+  let yMin = Math.min(...pts.map(p => p.y)), yMax = Math.max(...pts.map(p => p.y));
+  if (yMax === yMin) { yMin = yMin * 0.95; yMax = yMax * 1.05 + 1; }
+  const pad = (yMax - yMin) * 0.12; yMin -= pad; yMax += pad;
+  const px = t => (tMax === tMin ? (L + W - R) / 2 : L + (t - tMin) / (tMax - tMin) * (W - L - R));
+  const py = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  const yTicks = niceTicks(yMin, yMax, 3).map(y =>
+    `<line x1="${L}" x2="${W - R}" y1="${py(y).toFixed(1)}" y2="${py(y).toFixed(1)}" stroke="var(--line)"/>` +
+    `<text x="${L - 6}" y="${(py(y) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="var(--font-num)">${fmt2.format(y)}</text>`).join("");
+  const yol = pts.map((p, j) => `${j ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.y).toFixed(1)}`).join(" ");
+  const noktalar = pts.map(p => `<circle cx="${px(p.t).toFixed(1)}" cy="${py(p.y).toFixed(1)}" r="4" fill="var(--coral)"/>`).join("");
+  svg.innerHTML = yTicks +
+    `<path d="${yol}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>` + noktalar +
+    `<text x="${L}" y="${H - 6}" font-size="12" fill="var(--muted)">${esc(DATE_TR(tMin))} – ${esc(DATE_TR(tMax))}</text>`;
+  const son = fiyatCache[fiyatCache.length - 1];
+  $("fiyatNot").textContent = `Son birim fiyat: ${fmt2.format(Number(son.birim_fiyat_c))} ${son.para_birimi} · ${pts.length} kayıt.`;
+}
+
+function renderPerformans() {
+  const teslim = olayCache.filter(x => x.tur === "teslim");
+  const kalite = olayCache.filter(x => x.tur === "kalite");
+  const zamanında = teslim.filter(x => Number(x.gecikme_gun) <= 0).length;
+  const ort = teslim.length ? teslim.reduce((a, x) => a + (Number(x.gecikme_gun) || 0), 0) / teslim.length : 0;
+  $("perfOzet").textContent = teslim.length
+    ? `Teslimat: ${teslim.length} kayıt, %${Math.round(100 * zamanında / teslim.length)} zamanında, ortalama ${fmt2.format(ort)} gün ${ort > 0 ? "gecikme" : "erken veya zamanında"}. Kalite sorunu: ${kalite.length} kayıt.`
+    : `Henüz teslimat kaydı yok. Kalite sorunu: ${kalite.length} kayıt.`;
+  $("olayTablo").innerHTML =
+    `<thead><tr><th>Tarih</th><th>Tür</th><th class="num">Gecikme (gün)</th><th>Not</th></tr></thead><tbody>` +
+    (olayCache.length
+      ? olayCache.map(x =>
+          `<tr><td>${esc(DATE_TR(parseLocal(x.tarih)))}</td>` +
+          `<td>${x.tur === "teslim" ? "Teslimat" : "Kalite sorunu"}</td>` +
+          `<td class="num">${x.tur === "teslim" ? esc(x.gecikme_gun) : "—"}</td>` +
+          `<td>${esc(x.not_metni || "")}</td></tr>`).join("")
+      : `<tr><td colspan="4">Kayıt yok.</td></tr>`) + `</tbody>`;
+}
+
+$("olayForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (selectedSup < 0) return;
+  const s = suppliers[selectedSup];
+  const tur = $("olayTur").value;
+  const row = {
+    tedarikci_id: s.id,
+    tur,
+    tarih: $("olayTarih").value,
+    gecikme_gun: tur === "teslim" ? (Number($("olayGecikme").value) || 0) : null,
+    not_metni: $("olayNot").value.trim() || null,
+    kaydeden: myUserId
+  };
+  const { error } = await sb.from("tedarikci_olaylari").insert(row);
+  if (error) { showMsg("Olay kaydedilemedi: " + error.message); return; }
+  showMsg("");
+  $("olayNot").value = "";
+  loadTedDetay();
+});
+
+/* ---------- 9) Excel dışa aktarım ---------- */
+function excelIndir() {
+  if (typeof XLSX === "undefined") { showMsg("Excel kitaplığı yüklenemedi. İnternet bağlantınızı kontrol edin."); return; }
+  const wb = XLSX.utils.book_new();
+  const bugun = isoLocal(new Date());
+  const gecerli = lastV && lastR && !validate(lastV);
+  if (gecerli) {
+    const v = lastV, r = lastR;
+    const oz = [
+      ["Girdi", "Değer", "Birim"],
+      ["Yıllık talep, D", v.D, "adet/yıl"],
+      ["Üretim hızı, P", v.P, "adet/yıl"],
+      ["Sipariş maliyeti, A_s", v.As, "$/parti"],
+      ["Hazırlık maliyeti, A_ü", v.Au, "$/parti"],
+      ["Satın alma birim fiyatı, c_s", v.cs, "$/adet"],
+      ["Üretim birim maliyeti, c_ü", v.cu, "$/adet"],
+      ["Stok maliyeti, h_s", r.S.h, "$/adet-yıl"],
+      ["Stok maliyeti, h_ü", r.U.h, "$/adet-yıl"],
+      [],
+      ["Sonuç", "Satın alma", "Üretim"],
+      ["Ekonomik miktar, Q*", r.S.Q, r.U.Q],
+      ["Toplam yıllık maliyet, K*", r.S.K, r.U.K],
+      ["Çevrim süresi, T (gün)", r.S.Q / v.D * 365, r.U.Q / v.D * 365],
+      ["Öneri", r.U.K < r.S.K ? "Üret" : "Satın al"]
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(oz), "Karar");
+
+    const res = supplierResults(v);
+    const ted = [["Tedarikçi", "Para birimi", "c (birim fiyat)", "A (sipariş)", "τ (gün)", "Kalite (1-5)", "K* ($/yıl)", "Q* (adet)", "Sipariş aralığı (gün)", "r (adet)", "Durum"]];
+    for (const x of res) {
+      if (x.ok) {
+        ted.push([x.s.name, x.s.pb, x.s.c, x.s.A, x.s.tau, x.s.q, Math.round(x.K), Math.round(x.Q * 100) / 100,
+          Math.round(365 * x.Q / v.D * 100) / 100, Math.round(x.rop * 100) / 100, supplierEligible(x) ? "Uygun" : "Koşul dışı"]);
+      } else {
+        ted.push([x.s.name, x.s.pb, x.s.c, x.s.A, x.s.tau, x.s.q, "", "", "", "", x.err || "Girdi hatalı"]);
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ted), "Tedarikçiler");
+
+    const t = takvimVerisi(v, r, parseLocal(bugun), 8);
+    const tak = [["No", "Satın alma: sipariş", "Satın alma: teslim", "Üretim: başlama", "Üretim: bitiş", "Stok tükenir"]];
+    for (const x of t.rows) tak.push([x.i, DATE_TR(x.satinSiparis), DATE_TR(x.satinTeslim), DATE_TR(x.uretimBasla), DATE_TR(x.uretimBitis), DATE_TR(x.stokBitis)]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tak), "Takvim");
+  }
+  if (kararCache.length) {
+    const kl = [["Tarih", "Öneri", "Q* satın alma", "Q* üretim", "K* satın alma ($)", "K* üretim ($)", "Durum", "Gerekçe"]];
+    for (const x of kararCache) kl.push([DATE_TR(x.tarih), x.oneri, x.q_s, x.q_u, x.k_s, x.k_u, x.durum, x.gerekce || ""]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(kl), "Karar günlüğü");
+  }
+  if (!wb.SheetNames.length) { showMsg("Dışa aktarılacak veri yok. Önce bir sonuç oluşturun."); return; }
+  XLSX.writeFile(wb, `uretim-karar-${bugun}.xlsx`);
+}
+$("excelBtn").addEventListener("click", excelIndir);
+$("gunlukExcelBtn").addEventListener("click", excelIndir);
+
+
 sb.auth.onAuthStateChange(async (event, session) => {
   if (!session) {
     if (supChannel) { sb.removeChannel(supChannel); supChannel = null; }
